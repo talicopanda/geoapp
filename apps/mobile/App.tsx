@@ -113,7 +113,7 @@ export default function App() {
                     value={guess}
                     onChangeText={setGuess}
                     placeholder="Type a country"
-                    placeholderTextColor="#78908a"
+                  placeholderTextColor="#8f95b2"
                     autoCapitalize="words"
                     editable={!locked}
                     style={styles.input}
@@ -185,13 +185,13 @@ function GivenCountry(props: { label: string; name: string }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#071311"
+    backgroundColor: "#080817"
   },
   panel: {
     marginHorizontal: 16,
     marginTop: 16,
     borderRadius: 8,
-    backgroundColor: "#10201d",
+    backgroundColor: "#151528",
     padding: 16,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 2 },
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     gap: 12
   },
   eyebrow: {
-    color: "#73d5c4",
+    color: "#c4b5fd",
     fontSize: 12,
     fontWeight: "700",
     textTransform: "uppercase"
@@ -219,8 +219,8 @@ const styles = StyleSheet.create({
   },
   status: {
     borderRadius: 999,
-    backgroundColor: "#153e38",
-    color: "#a7f3d0",
+    backgroundColor: "#27213f",
+    color: "#ddd6fe",
     paddingHorizontal: 10,
     paddingVertical: 6,
     fontSize: 12,
@@ -237,12 +237,12 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#28443e",
-    backgroundColor: "#0b1916",
+    borderColor: "#353254",
+    backgroundColor: "#101023",
     padding: 12
   },
   label: {
-    color: "#9fb5af",
+    color: "#a8acc8",
     fontSize: 12,
     fontWeight: "700"
   },
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     fontWeight: "800"
   },
   arrow: {
-    color: "#9fb5af",
+    color: "#a8acc8",
     fontSize: 12,
     fontWeight: "700"
   },
@@ -282,27 +282,27 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#365a51",
+    borderColor: "#3f3b63",
     paddingHorizontal: 12,
     color: "#f4fffb",
-    backgroundColor: "#071311"
+    backgroundColor: "#0d0d20"
   },
   button: {
     minHeight: 44,
     borderRadius: 8,
-    backgroundColor: "#14b8a6",
+    backgroundColor: "#93c5fd",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16
   },
   buttonPressed: {
-    backgroundColor: "#0f766e"
+    backgroundColor: "#60a5fa"
   },
   disabledButton: {
-    backgroundColor: "#33413e"
+    backgroundColor: "#34344a"
   },
   buttonText: {
-    color: "#06110f",
+    color: "#08111f",
     fontWeight: "800"
   },
   suggestionsOverlay: {
@@ -313,9 +313,9 @@ const styles = StyleSheet.create({
     maxHeight: 216,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#28443e",
+    borderColor: "#353254",
     overflow: "hidden",
-    backgroundColor: "#0b1916",
+    backgroundColor: "#101023",
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.32,
@@ -327,16 +327,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#28443e",
-    backgroundColor: "#0b1916"
+    borderBottomColor: "#353254",
+    backgroundColor: "#101023"
   },
   suggestionText: {
-    color: "#e6f7f3",
+    color: "#eef2ff",
     fontWeight: "700"
   },
   feedback: {
     marginTop: 12,
-    color: "#c6d8d3"
+    color: "#d7d9ea"
   },
   sectionTitle: {
     color: "#f4fffb",
@@ -357,15 +357,15 @@ const styles = StyleSheet.create({
   },
   given: {
     borderColor: "#6b7280",
-    backgroundColor: "#18231f"
+    backgroundColor: "#1b1b2f"
   },
   active: {
-    borderColor: "#22c55e",
-    backgroundColor: "#10361f"
+    borderColor: "#93c5fd",
+    backgroundColor: "#172544"
   },
   inactive: {
-    borderColor: "#eab308",
-    backgroundColor: "#3a310b"
+    borderColor: "#fbbf24",
+    backgroundColor: "#3a2d12"
   },
   countryText: {
     color: "#f4fffb",
@@ -373,13 +373,13 @@ const styles = StyleSheet.create({
   },
   empty: {
     marginTop: 8,
-    color: "#9fb5af"
+    color: "#a8acc8"
   },
   guessRow: {
     marginHorizontal: 16,
     marginTop: 8,
     borderRadius: 8,
-    backgroundColor: "#10201d",
+    backgroundColor: "#151528",
     padding: 14,
     flexDirection: "row",
     justifyContent: "space-between"
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
     fontWeight: "800"
   },
   activeText: {
-    color: "#86efac",
+    color: "#bfdbfe",
     fontWeight: "800"
   },
   inactiveText: {

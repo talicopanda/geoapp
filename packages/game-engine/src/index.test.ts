@@ -43,6 +43,16 @@ describe("Daily Puzzle skeleton", () => {
     expect(state.attempt.message).toBe("Germany was already guessed.");
   });
 
+  it("explains start and destination guesses without consuming budget", () => {
+    const startGuess = submitGuess(createFixtureState(), "France");
+    const destinationGuess = submitGuess(createFixtureState(), "Turkey");
+
+    expect(startGuess.attempt.guesses).toHaveLength(0);
+    expect(startGuess.attempt.message).toBe("France is the start country, so it is already on the map.");
+    expect(destinationGuess.attempt.guesses).toHaveLength(0);
+    expect(destinationGuess.attempt.message).toBe("Turkey is the destination. Connect a neighboring country to reach it.");
+  });
+
   it("locks a completed Daily Attempt when the destination is connected", () => {
     const completed = guessMany(["Germany", "Austria", "Hungary", "Romania", "Bulgaria"]);
     const afterLock = submitGuess(completed, "Spain");

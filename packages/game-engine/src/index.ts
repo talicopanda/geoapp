@@ -58,10 +58,17 @@ export function submitGuess(state: DailyPuzzleState, rawGuess: string): DailyPuz
     });
   }
 
-  if (country.id === state.puzzle.startCountryId || country.id === state.puzzle.destinationCountryId) {
+  if (country.id === state.puzzle.startCountryId) {
     return withAttempt(state, {
       ...attempt,
-      message: `${country.name} is a given country.`
+      message: `${country.name} is the start country, so it is already on the map.`
+    });
+  }
+
+  if (country.id === state.puzzle.destinationCountryId) {
+    return withAttempt(state, {
+      ...attempt,
+      message: `${country.name} is the destination. Connect a neighboring country to reach it.`
     });
   }
 
