@@ -53,12 +53,16 @@ export type DailyPlayPacket = {
 
 export type AttemptStatus = "in-progress" | "completed" | "failed";
 
+export type RouteFeedback = "optimal" | "viable" | "stranded";
+
 export type RouteGuess = {
   countryId: CountryId;
   countryName: string;
   consumesGuess: true;
   active: boolean;
   routeStar: boolean;
+  routeFeedback: RouteFeedback;
+  deadEnd: boolean;
 };
 
 export type DailyAttempt = {
