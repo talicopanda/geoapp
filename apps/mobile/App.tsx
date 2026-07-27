@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { fixtureAdjacency, fixtureCountries, gameDataVersion } from "@geoapp/game-data";
 import { createState, deserializeAttempt, serializeAttempt, submitGuess, utcDateKey, visibleCountries, type DailyPuzzleState } from "@geoapp/game-engine";
 import { fetchTodayDailyPlayPacket } from "./src/api/dailyPuzzleClient";
@@ -106,31 +106,35 @@ export default function App() {
                 </Text>
               </View>
 
-              <Text style={styles.label}>Country Select</Text>
-              <View style={styles.inputRow}>
-                <TextInput
-                  value={guess}
-                  onChangeText={setGuess}
-                  placeholder="Type a country"
-                  placeholderTextColor="#78908a"
-                  autoCapitalize="words"
-                  editable={!locked}
-                  style={styles.input}
-                />
-                <Pressable disabled={locked} onPress={() => handleGuess()} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed, locked && styles.disabledButton]}>
-                  <Text style={styles.buttonText}>Guess</Text>
-                </Pressable>
-              </View>
-
-              {!locked ? (
-                <View style={styles.suggestions}>
-                  {countryOptions.map((country) => (
-                    <Pressable key={country.id} onPress={() => handleGuess(country.name)} style={styles.suggestion}>
-                      <Text style={styles.suggestionText}>{country.name}</Text>
-                    </Pressable>
-                  ))}
+              <View style={styles.countrySelect}>
+                <Text style={styles.label}>Country Select</Text>
+                <View style={styles.inputRow}>
+                  <TextInput
+                    value={guess}
+                    onChangeText={setGuess}
+                    placeholder="Type a country"
+                    placeholderTextColor="#78908a"
+                    autoCapitalize="words"
+                    editable={!locked}
+                    style={styles.input}
+                  />
+                  <Pressable disabled={locked} onPress={() => handleGuess()} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed, locked && styles.disabledButton]}>
+                    <Text style={styles.buttonText}>Guess</Text>
+                  </Pressable>
                 </View>
-              ) : null}
+
+                {normalizedGuess.length > 0 && !locked ? (
+                  <View style={styles.suggestionsOverlay}>
+                    <ScrollView keyboardShouldPersistTaps="handled">
+                      {countryOptions.map((country) => (
+                        <Pressable key={country.id} onPress={() => handleGuess(country.name)} style={styles.suggestion}>
+                          <Text style={styles.suggestionText}>{country.name}</Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : null}
+              </View>
 
               <Text accessibilityLiveRegion="polite" style={styles.feedback}>
                 {loadedState.attempt.message}
@@ -264,6 +268,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800"
   },
+  countrySelect: {
+    position: "relative",
+    zIndex: 20
+  },
   inputRow: {
     marginTop: 6,
     flexDirection: "row",
@@ -297,12 +305,22 @@ const styles = StyleSheet.create({
     color: "#06110f",
     fontWeight: "800"
   },
-  suggestions: {
-    marginTop: 8,
+  suggestionsOverlay: {
+    position: "absolute",
+    top: 66,
+    left: 0,
+    right: 0,
+    maxHeight: 216,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: "#28443e",
-    overflow: "hidden"
+    overflow: "hidden",
+    backgroundColor: "#0b1916",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.32,
+    shadowRadius: 16,
+    elevation: 8
   },
   suggestion: {
     minHeight: 40,
