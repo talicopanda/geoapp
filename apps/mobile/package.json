@@ -1,0 +1,24 @@
+{
+  "name": "@geoapp/mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start --host localhost",
+    "ios": "expo start --ios",
+    "start:clear": "expo start --ios --clear"
+  },
+  "dependencies": {
+    "@geoapp/contracts": "0.1.0",
+    "@geoapp/game-data": "0.1.0",
+    "@geoapp/game-engine": "0.1.0",
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "expo": "^57.0.8",
+    "react": "^19.0.0",
+    "react-native": "^0.82.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0"
+  }
+}

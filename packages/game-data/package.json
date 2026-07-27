@@ -1,0 +1,12 @@
+{
+  "name": "@geoapp/game-data",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@geoapp/contracts": "0.1.0"
+  }
+}

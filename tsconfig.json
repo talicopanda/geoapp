@@ -1,7 +1,13 @@
 {
-  "files": [],
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true
+  },
   "references": [
-    { "path": "./tsconfig.app.json" },
-    { "path": "./tsconfig.node.json" }
+    { "path": "./packages/contracts" },
+    { "path": "./packages/game-data" },
+    { "path": "./packages/game-engine" },
+    { "path": "./apps/api" },
+    { "path": "./apps/mobile" }
   ]
 }

@@ -2,6 +2,16 @@
 
 Geoapp is a daily geography puzzle app centered on country-connection challenges.
 
+## Architecture
+
+This PR uses a mobile-first TypeScript workspace:
+
+- `apps/mobile` - Expo React Native app, iOS-first
+- `apps/api` - App Server for Daily Play Packet publication
+- `packages/contracts` - shared API/domain contract types
+- `packages/game-data` - bundled, versioned country data fixture
+- `packages/game-engine` - framework-independent route puzzle logic
+
 ## Run locally
 
 Install dependencies:
@@ -10,11 +20,19 @@ Install dependencies:
 npm install
 ```
 
-Start the Vite dev server:
+Start the API server:
 
 ```sh
-npm run dev
+npm run dev:api
 ```
+
+Start the Expo mobile app in another terminal:
+
+```sh
+npm run dev:mobile
+```
+
+The mobile app defaults to `http://127.0.0.1:8787`, which is right for the iOS simulator. For a physical device, set `EXPO_PUBLIC_API_BASE_URL` to your machine's LAN URL before starting Expo.
 
 ## Test
 
