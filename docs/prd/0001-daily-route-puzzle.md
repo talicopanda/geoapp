@@ -6,7 +6,7 @@ Players want a daily geography puzzle that feels spatial, learnable, and shareab
 
 ## Solution
 
-Build a v1 Daily Puzzle where every player receives the same UTC-day Route Puzzle. The player connects a start country to a destination country by guessing countries that form a land-connected network. Guesses reveal country shapes and names on a mostly hidden map, receive immediate route feedback, and may unlock user-initiated flag and capital Checkpoint Challenges.
+Build a v1 Responsive Web App where every player receives the same UTC-day Route Puzzle from an App Server, with mobile as the primary ergonomic target and a quick Native Mobile Follow-Up kept in mind. The player connects a start country to a destination country by guessing countries that form a land-connected network. Guesses reveal country shapes and names on a mostly hidden map, receive immediate route feedback, and may unlock user-initiated flag and capital Checkpoint Challenges.
 
 The official Daily Attempt is one attempt per UTC day. It succeeds when the destination becomes connected to the start country through active route guesses within the Guess Limit, and fails when the Guess Limit is exhausted. Completed puzzles receive a 0-100 Puzzle Score plus a breakdown; failed attempts receive a failure summary without a percentage score.
 
@@ -78,6 +78,9 @@ The official Daily Attempt is one attempt per UTC day. It succeeds when the dest
 ## Implementation Decisions
 
 - V1 centers on the Route Puzzle, not capital-only, flag-only, or mixed daily trivia modes.
+- V1 is a Responsive Web App optimized for mobile and desktop browsers, with mobile ergonomics treated as primary and a quick Native Mobile Follow-Up as an explicit post-v1 goal.
+- Daily Puzzle data is served through an App Server contract that the Responsive Web App and Native Mobile Follow-Up can both consume.
+- The Shared Game Engine is framework-independent and should stay free of React and browser APIs.
 - Players build a land-connected country network, not a strict ordered path.
 - Daily Puzzle rotation uses UTC days.
 - Each UTC day has one official Daily Attempt per local player.
@@ -133,6 +136,7 @@ The official Daily Attempt is one attempt per UTC day. It succeeds when the dest
 ## Out of Scope
 
 - User accounts, authentication, cloud sync, and leaderboards.
+- Native iOS or Android apps for v1 implementation, while preserving a quick Native Mobile Follow-Up as a product goal.
 - PRs or external request triage as part of the product.
 - Capital-only or flag-only daily modes.
 - Island Add-On implementation in v1.

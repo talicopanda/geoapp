@@ -12,6 +12,22 @@ _Avoid_: Travel game, path game, ordered path puzzle
 The route puzzle shared by all players for a given UTC calendar day.
 _Avoid_: Personalized puzzle, random puzzle, local-day puzzle
 
+**Responsive Web App**:
+The v1 platform for Geoapp: a browser app optimized for both mobile and desktop viewports, built with a strong bias toward a quick native-mobile follow-up.
+_Avoid_: Native mobile app, desktop-only site
+
+**Native Mobile Follow-Up**:
+The post-v1 platform goal of turning the proven Daily Puzzle experience into native mobile apps quickly after the responsive web version validates the core loop.
+_Avoid_: V1 native app, desktop-only roadmap
+
+**App Server**:
+The server-side application surface that provides Daily Puzzle data and other shared game endpoints to clients. The Responsive Web App and Native Mobile Follow-Up should consume the same server-owned puzzle contract.
+_Avoid_: Client-only fixture, web-only backend
+
+**Shared Game Engine**:
+The framework-independent rules module for Daily Puzzle behavior. It should be usable by the App Server and testable without React or browser APIs.
+_Avoid_: React game logic, server-only rules
+
 **Daily Attempt**:
 The player's single official attempt at the daily puzzle for a UTC calendar day. Once completed or failed, it is locked until the puzzle becomes available in the archive.
 _Avoid_: Replay, practice attempt
