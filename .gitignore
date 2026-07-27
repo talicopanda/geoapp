@@ -1,0 +1,12 @@
+.DS_Store
+.idea/
+.vscode/
+*.log
+*.tsbuildinfo
+dist/
+node_modules/
+.expo/
+.expo-shared/
+android/
+ios/
+web-build/

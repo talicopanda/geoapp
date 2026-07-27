@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "references": [
+    { "path": "./packages/contracts" },
+    { "path": "./packages/game-data" },
+    { "path": "./packages/game-engine" },
+    { "path": "./apps/api" },
+    { "path": "./apps/mobile" }
+  ]
+}

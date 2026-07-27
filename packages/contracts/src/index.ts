@@ -1,0 +1,70 @@
+export type CountryId = string;
+
+export type DataVersion = {
+  countries: string;
+  adjacency: string;
+  assets: string;
+  scoring: string;
+};
+
+export type Country = {
+  id: CountryId;
+  name: string;
+  aliases: string[];
+  capital: string;
+  routeEligible: boolean;
+  endpointEligible: boolean;
+  flagAssetKey: string;
+  geometryAssetKey: string;
+};
+
+export type AdjacencyList = Record<CountryId, CountryId[]>;
+
+export type DailyPuzzle = {
+  id: string;
+  utcDate: string;
+  startCountryId: CountryId;
+  destinationCountryId: CountryId;
+  shortestRouteLength: number;
+  guessLimit: number;
+};
+
+export type ScoringConfig = {
+  perfectScore: 100;
+  routeEfficiencyWeight: number;
+  pathQualityWeight: number;
+  checkpointAccuracyWeight: number;
+  hintPenaltyWeight: number;
+};
+
+export type HintConfig = {
+  outlinePenalty: number;
+  letterShapePenalty: number;
+  shortestPathPenalty: number;
+};
+
+export type DailyPlayPacket = {
+  puzzle: DailyPuzzle;
+  requiredDataVersion: DataVersion;
+  scoring: ScoringConfig;
+  hints: HintConfig;
+  publishedAt: string;
+};
+
+export type AttemptStatus = "in-progress" | "completed" | "failed";
+
+export type RouteGuess = {
+  countryId: CountryId;
+  countryName: string;
+  consumesGuess: true;
+  active: boolean;
+  routeStar: boolean;
+};
+
+export type DailyAttempt = {
+  puzzleId: string;
+  date: string;
+  status: AttemptStatus;
+  guesses: RouteGuess[];
+  message: string;
+};

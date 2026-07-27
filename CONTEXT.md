@@ -12,6 +12,30 @@ _Avoid_: Travel game, path game, ordered path puzzle
 The route puzzle shared by all players for a given UTC calendar day.
 _Avoid_: Personalized puzzle, random puzzle, local-day puzzle
 
+**Expo Mobile App**:
+The v1 platform for Geoapp: an Expo React Native app built mobile-first with iOS as the initial launch target, while keeping the game engine and API contract portable.
+_Avoid_: Web-first app, desktop-only site
+
+**Future Web Client**:
+A later client surface that can reuse the App Server contract and Shared Game Engine after the mobile-first Daily Puzzle experience is proven.
+_Avoid_: V1 web requirement, separate web rules
+
+**App Server**:
+The server-side application surface that publishes Daily Puzzle data and other shared game endpoints to clients. The Expo Mobile App and any Future Web Client should consume the same server-owned puzzle contract.
+_Avoid_: Client-only fixture, web-only backend
+
+**Shared Game Engine**:
+The framework-independent TypeScript rules module for Daily Puzzle behavior. It should be usable by the Expo Mobile App and App Server, testable without React Native, React, browser APIs, or server APIs, and responsible for offline attempt validation after the Daily Puzzle payload loads.
+_Avoid_: React game logic, server-only rules, native-only rules
+
+**Daily Play Packet**:
+The complete server response for a Daily Puzzle. It contains the puzzle identifiers, start and destination country IDs, guess limit, required data versions, scoring and hint configuration, and any daily metadata needed for offline play after initial load.
+_Avoid_: Drip-fed puzzle data, per-guess server validation
+
+**Bundled Game Data**:
+Static, versioned country data shipped with the client app, including canonical country names, capitals, route eligibility, endpoint eligibility, flag asset keys, baseline country geometry references, and the curated adjacency list.
+_Avoid_: Daily-downloaded geography corpus, server-only country data
+
 **Daily Attempt**:
 The player's single official attempt at the daily puzzle for a UTC calendar day. Once completed or failed, it is locked until the puzzle becomes available in the archive.
 _Avoid_: Replay, practice attempt
