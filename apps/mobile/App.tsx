@@ -290,19 +290,19 @@ const styles = StyleSheet.create({
   button: {
     minHeight: 44,
     borderRadius: 8,
-    backgroundColor: "#93c5fd",
+    backgroundColor: "#c4b5fd",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16
   },
   buttonPressed: {
-    backgroundColor: "#60a5fa"
+    backgroundColor: "#a78bfa"
   },
   disabledButton: {
     backgroundColor: "#34344a"
   },
   buttonText: {
-    color: "#08111f",
+    color: "#100b1f",
     fontWeight: "800"
   },
   suggestionsOverlay: {

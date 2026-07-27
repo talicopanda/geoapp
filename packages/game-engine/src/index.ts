@@ -61,14 +61,14 @@ export function submitGuess(state: DailyPuzzleState, rawGuess: string): DailyPuz
   if (country.id === state.puzzle.startCountryId) {
     return withAttempt(state, {
       ...attempt,
-      message: `${country.name} is the start country, so it is already on the map.`
+      message: "The start country is already on the map."
     });
   }
 
   if (country.id === state.puzzle.destinationCountryId) {
     return withAttempt(state, {
       ...attempt,
-      message: `${country.name} is the destination. Connect a neighboring country to reach it.`
+      message: "Connect a neighboring country to reach the destination."
     });
   }
 

@@ -48,9 +48,9 @@ describe("Daily Puzzle skeleton", () => {
     const destinationGuess = submitGuess(createFixtureState(), "Turkey");
 
     expect(startGuess.attempt.guesses).toHaveLength(0);
-    expect(startGuess.attempt.message).toBe("France is the start country, so it is already on the map.");
+    expect(startGuess.attempt.message).toBe("The start country is already on the map.");
     expect(destinationGuess.attempt.guesses).toHaveLength(0);
-    expect(destinationGuess.attempt.message).toBe("Turkey is the destination. Connect a neighboring country to reach it.");
+    expect(destinationGuess.attempt.message).toBe("Connect a neighboring country to reach the destination.");
   });
 
   it("locks a completed Daily Attempt when the destination is connected", () => {
