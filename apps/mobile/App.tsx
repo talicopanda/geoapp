@@ -63,10 +63,8 @@ export default function App() {
   const loadedState = state;
   const usedGuesses = loadedState.attempt.guesses.length;
   const locked = loadedState.attempt.status !== "in-progress";
-  const suggestions = fixtureCountries
-    .filter((country) => country.id !== loadedState.puzzle.startCountryId && country.id !== loadedState.puzzle.destinationCountryId)
-    .filter((country) => country.name.toLowerCase().includes(guess.trim().toLowerCase()))
-    .slice(0, 5);
+  const normalizedGuess = guess.trim().toLowerCase();
+  const countryOptions = fixtureCountries.filter((country) => country.name.toLowerCase().includes(normalizedGuess));
 
   function countryName(countryId: string): string {
     return fixtureCountries.find((country) => country.id === countryId)?.name ?? countryId;
@@ -114,6 +112,7 @@ export default function App() {
                   value={guess}
                   onChangeText={setGuess}
                   placeholder="Type a country"
+                  placeholderTextColor="#78908a"
                   autoCapitalize="words"
                   editable={!locked}
                   style={styles.input}
@@ -123,11 +122,11 @@ export default function App() {
                 </Pressable>
               </View>
 
-              {guess.trim().length > 0 && !locked ? (
+              {!locked ? (
                 <View style={styles.suggestions}>
-                  {suggestions.map((country) => (
+                  {countryOptions.map((country) => (
                     <Pressable key={country.id} onPress={() => handleGuess(country.name)} style={styles.suggestion}>
-                      <Text>{country.name}</Text>
+                      <Text style={styles.suggestionText}>{country.name}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -182,19 +181,19 @@ function GivenCountry(props: { label: string; name: string }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#eef3f1"
+    backgroundColor: "#071311"
   },
   panel: {
     marginHorizontal: 16,
     marginTop: 16,
     borderRadius: 8,
-    backgroundColor: "#ffffff",
+    backgroundColor: "#10201d",
     padding: 16,
-    shadowColor: "#0f172a",
+    shadowColor: "#000000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.22,
     shadowRadius: 8,
-    elevation: 2
+    elevation: 3
   },
   headerRow: {
     flexDirection: "row",
@@ -203,21 +202,21 @@ const styles = StyleSheet.create({
     gap: 12
   },
   eyebrow: {
-    color: "#47615b",
+    color: "#73d5c4",
     fontSize: 12,
     fontWeight: "700",
     textTransform: "uppercase"
   },
   title: {
     marginTop: 4,
-    color: "#17211f",
+    color: "#f4fffb",
     fontSize: 28,
     fontWeight: "800"
   },
   status: {
     borderRadius: 999,
-    backgroundColor: "#e0f2fe",
-    color: "#075985",
+    backgroundColor: "#153e38",
+    color: "#a7f3d0",
     paddingHorizontal: 10,
     paddingVertical: 6,
     fontSize: 12,
@@ -234,22 +233,23 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#d6dedb",
+    borderColor: "#28443e",
+    backgroundColor: "#0b1916",
     padding: 12
   },
   label: {
-    color: "#60706c",
+    color: "#9fb5af",
     fontSize: 12,
     fontWeight: "700"
   },
   givenName: {
     marginTop: 4,
-    color: "#17211f",
+    color: "#f4fffb",
     fontSize: 18,
     fontWeight: "800"
   },
   arrow: {
-    color: "#60706c",
+    color: "#9fb5af",
     fontSize: 12,
     fontWeight: "700"
   },
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between"
   },
   budget: {
-    color: "#17211f",
+    color: "#f4fffb",
     fontSize: 18,
     fontWeight: "800"
   },
@@ -274,34 +274,34 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#b8c8c3",
+    borderColor: "#365a51",
     paddingHorizontal: 12,
-    color: "#17211f",
-    backgroundColor: "#ffffff"
+    color: "#f4fffb",
+    backgroundColor: "#071311"
   },
   button: {
     minHeight: 44,
     borderRadius: 8,
-    backgroundColor: "#0f766e",
+    backgroundColor: "#14b8a6",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16
   },
   buttonPressed: {
-    backgroundColor: "#115e59"
+    backgroundColor: "#0f766e"
   },
   disabledButton: {
-    backgroundColor: "#94a3b8"
+    backgroundColor: "#33413e"
   },
   buttonText: {
-    color: "#ffffff",
+    color: "#06110f",
     fontWeight: "800"
   },
   suggestions: {
     marginTop: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#d6dedb",
+    borderColor: "#28443e",
     overflow: "hidden"
   },
   suggestion: {
@@ -309,14 +309,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#d6dedb"
+    borderBottomColor: "#28443e",
+    backgroundColor: "#0b1916"
+  },
+  suggestionText: {
+    color: "#e6f7f3",
+    fontWeight: "700"
   },
   feedback: {
     marginTop: 12,
-    color: "#33413e"
+    color: "#c6d8d3"
   },
   sectionTitle: {
-    color: "#17211f",
+    color: "#f4fffb",
     fontSize: 18,
     fontWeight: "800"
   },
@@ -333,44 +338,44 @@ const styles = StyleSheet.create({
     paddingVertical: 8
   },
   given: {
-    borderColor: "#64748b",
-    backgroundColor: "#f8fafc"
+    borderColor: "#6b7280",
+    backgroundColor: "#18231f"
   },
   active: {
-    borderColor: "#16a34a",
-    backgroundColor: "#dcfce7"
+    borderColor: "#22c55e",
+    backgroundColor: "#10361f"
   },
   inactive: {
-    borderColor: "#ca8a04",
-    backgroundColor: "#fef9c3"
+    borderColor: "#eab308",
+    backgroundColor: "#3a310b"
   },
   countryText: {
-    color: "#17211f",
+    color: "#f4fffb",
     fontWeight: "700"
   },
   empty: {
     marginTop: 8,
-    color: "#60706c"
+    color: "#9fb5af"
   },
   guessRow: {
     marginHorizontal: 16,
     marginTop: 8,
     borderRadius: 8,
-    backgroundColor: "#ffffff",
+    backgroundColor: "#10201d",
     padding: 14,
     flexDirection: "row",
     justifyContent: "space-between"
   },
   guessName: {
-    color: "#17211f",
+    color: "#f4fffb",
     fontWeight: "800"
   },
   activeText: {
-    color: "#15803d",
+    color: "#86efac",
     fontWeight: "800"
   },
   inactiveText: {
-    color: "#a16207",
+    color: "#fde68a",
     fontWeight: "800"
   }
 });
