@@ -6,7 +6,7 @@ Players want a daily geography puzzle that feels spatial, learnable, and shareab
 
 ## Solution
 
-Build a v1 Responsive Web App where every player receives the same UTC-day Route Puzzle from an App Server, with mobile as the primary ergonomic target and a quick Native Mobile Follow-Up kept in mind. The player connects a start country to a destination country by guessing countries that form a land-connected network. Guesses reveal country shapes and names on a mostly hidden map, receive immediate route feedback, and may unlock user-initiated flag and capital Checkpoint Challenges.
+Build a v1 Expo Mobile App where every player receives the same UTC-day Route Puzzle from an App Server, with iOS as the initial launch target and future web expansion kept possible through shared contracts and game logic. The player connects a start country to a destination country by guessing countries that form a land-connected network. Guesses reveal country shapes and names on a mostly hidden map, receive immediate route feedback, and may unlock user-initiated flag and capital Checkpoint Challenges.
 
 The official Daily Attempt is one attempt per UTC day. It succeeds when the destination becomes connected to the start country through active route guesses within the Guess Limit, and fails when the Guess Limit is exhausted. Completed puzzles receive a 0-100 Puzzle Score plus a breakdown; failed attempts receive a failure summary without a percentage score.
 
@@ -78,9 +78,15 @@ The official Daily Attempt is one attempt per UTC day. It succeeds when the dest
 ## Implementation Decisions
 
 - V1 centers on the Route Puzzle, not capital-only, flag-only, or mixed daily trivia modes.
-- V1 is a Responsive Web App optimized for mobile and desktop browsers, with mobile ergonomics treated as primary and a quick Native Mobile Follow-Up as an explicit post-v1 goal.
-- Daily Puzzle data is served through an App Server contract that the Responsive Web App and Native Mobile Follow-Up can both consume.
-- The Shared Game Engine is framework-independent and should stay free of React and browser APIs.
+- V1 is an Expo React Native mobile app, built iOS-first, with future web expansion treated as a follow-up client rather than the initial platform.
+- Daily Puzzle data is served through an App Server contract that the Expo Mobile App and any Future Web Client can both consume.
+- The Daily Puzzle API returns one complete Daily Play Packet so the player can finish the puzzle offline after the initial load succeeds.
+- The Daily Play Packet references country IDs and required data versions rather than shipping the full geography corpus every day.
+- The Shared Game Engine is framework-independent TypeScript and should stay free of React Native, React, browser APIs, and server APIs.
+- The Expo Mobile App computes route validation, route feedback, shortest paths, hints, checkpoint availability, and scoring locally through the Shared Game Engine.
+- Bundled Game Data includes canonical countries, capitals, flag asset keys, baseline country geometry references, and the curated Adjacency List.
+- Baseline Country Shapes and flag assets are bundled in the app for v1 so map rendering and checkpoints continue to work offline.
+- Push notifications are a mobile-first product requirement, but push registration, device-token persistence, and notification sending are out of the first playable skeleton slice.
 - Players build a land-connected country network, not a strict ordered path.
 - Daily Puzzle rotation uses UTC days.
 - Each UTC day has one official Daily Attempt per local player.
@@ -136,7 +142,9 @@ The official Daily Attempt is one attempt per UTC day. It succeeds when the dest
 ## Out of Scope
 
 - User accounts, authentication, cloud sync, and leaderboards.
-- Native iOS or Android apps for v1 implementation, while preserving a quick Native Mobile Follow-Up as a product goal.
+- Web app implementation for v1, while preserving a Future Web Client as a product option.
+- Native SwiftUI implementation for v1; iOS launches through Expo React Native unless a later ADR reopens the client-platform decision.
+- Push notification implementation in the first playable skeleton slice.
 - PRs or external request triage as part of the product.
 - Capital-only or flag-only daily modes.
 - Island Add-On implementation in v1.
