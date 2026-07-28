@@ -34,6 +34,8 @@ npm run dev:mobile
 
 The mobile app defaults to `http://127.0.0.1:8787`, which is right for the iOS simulator. For a physical device, set `EXPO_PUBLIC_API_BASE_URL` to your machine's LAN URL before starting Expo.
 
+The API dev server listens on `0.0.0.0` by default so physical devices on the same network can reach it. To restrict it to loopback-only, run it with `HOST=127.0.0.1 npm run dev:api`.
+
 ## Test
 
 Run the automated checks:
