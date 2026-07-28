@@ -12,6 +12,74 @@ _Avoid_: Travel game, path game, ordered path puzzle
 The route puzzle shared by all players for a given UTC calendar day.
 _Avoid_: Personalized puzzle, random puzzle, local-day puzzle
 
+**Free Daily Puzzle**:
+The complete official Daily Puzzle experience available to every player without payment. It includes the core route puzzle, route guessing, route feedback, completion or failure, official streak eligibility, and spoiler-free sharing.
+_Avoid_: Trial puzzle, limited daily puzzle, teaser puzzle
+
+**Premium Expansion**:
+Paid features that deepen replay, learning, personalization, history, or convenience around the Free Daily Puzzle without changing the fairness of the official daily attempt.
+_Avoid_: Pay-to-solve, paid official advantage, premium-only daily puzzle
+
+**Official Attempt Fairness**:
+The rule that Premium Access must not provide extra guesses, extra hints, score protection, streak protection, or other advantages inside an official Daily Attempt.
+_Avoid_: Paid hints, premium scoring advantage, paid streak recovery
+
+**No-Ads Monetization**:
+The rule that v1 monetization comes from Premium Access rather than generic ads shown to free players.
+_Avoid_: Ad-supported free tier, rewarded ads, interstitial ads
+
+**Basic Daily Reminder**:
+A free push notification setting that reminds the player about the Daily Puzzle using the default reminder behavior.
+_Avoid_: Premium notification, targeted nudge
+
+**Premium Reminder Customization**:
+Premium Access notification features such as custom reminder timing, multiple reminder styles, streak-risk reminders, archive reminders, practice reminders, or targeted practice nudges.
+_Avoid_: Basic daily reminder, paid daily access
+
+**Premium Access**:
+The player's paid entitlement to Premium Expansion features. Premium Access can come from a monthly subscription, yearly subscription, or lifetime purchase.
+_Avoid_: Paid hints, consumable boosts, pay-per-puzzle
+
+**Symbolic Premium Pricing**:
+The intended low-friction pricing posture for Premium Access: approximately $1/month, $10/year, or $20 lifetime in the base storefront, using the nearest available platform price points at launch.
+_Avoid_: High-priced subscription, exact global price guarantee
+
+**Freemium-Aware Architecture**:
+The product and technical approach of designing Premium Access boundaries before paid purchases launch, so archive, practice, stats, and personalization can be gated cleanly later without weakening the Free Daily Puzzle.
+_Avoid_: Paid launch requirement, retrofitted paywall, payment-first architecture
+
+**Freemium Foundation**:
+The initial implementation slice for Premium Access concepts, feature gates, and Soft Paywall structure without StoreKit, RevenueCat, real checkout, or premature gates for features that do not exist yet.
+_Avoid_: Payment implementation, archive paywall before archive exists, stats paywall before stats exist
+
+**Feature Gate**:
+A typed free-or-premium access rule for a product feature. Initial Feature Gates are bundled in the client with free defaults and Premium Access checks, while leaving room for later server overrides or remote configuration.
+_Avoid_: Hard-coded paywall, per-screen payment check, server-required free feature
+
+**Purchase Entitlement**:
+The app's local proof that the player currently has Premium Access, restored or refreshed through the platform purchase system. Initial premium does not require a Geoapp account.
+_Avoid_: User account, cloud profile, login session
+
+**Premium Access Service**:
+The provider-neutral app boundary that answers whether a player has Premium Access and exposes purchase or restore actions when paid purchases are implemented. Product logic should depend on Premium Access, not on a specific payment provider.
+_Avoid_: StoreKit business logic, RevenueCat business logic, receipt scattered through UI
+
+**Lifetime Purchase**:
+A one-time purchase that grants permanent Premium Access for the player account or local entitlement model selected by the app.
+_Avoid_: Consumable unlock, season pass
+
+**Supporter Lifetime Purchase**:
+An initially available lifetime purchase positioned as early/supporter pricing. It may be removed from sale later if Geoapp's ongoing content or server costs make lifetime access a poor default offer.
+_Avoid_: Permanent lifetime offer, limited subscription
+
+**Platform Family Sharing**:
+Premium Access sharing through platform-supported purchase sharing when available. Geoapp should not build custom family accounts or make family sharing a primary product pillar in early versions.
+_Avoid_: Geoapp household, classroom account, custom family plan
+
+**Education Plan**:
+A future school, classroom, or group monetization model. Education Plans are out of v1 freemium scope and should not drive early Premium Access, account, or entitlement design.
+_Avoid_: V1 classroom mode, teacher account, school subscription
+
 **Expo Mobile App**:
 The v1 platform for Geoapp: an Expo React Native app built mobile-first with iOS as the initial launch target, while keeping the game engine and API contract portable.
 _Avoid_: Web-first app, desktop-only site
@@ -76,9 +144,49 @@ _Avoid_: Island score, trivia score
 A collection of previous daily puzzles that players can replay with separate archive stats and without affecting the current daily streak. Archive puzzles become available only after their UTC day ends and can be replayed, tracking best and latest results separately from the original daily attempt.
 _Avoid_: Practice mode, random mode
 
+**Practice Puzzle**:
+An extra non-official route puzzle that can be played outside the Daily Puzzle. Practice Puzzles do not affect Daily Streak, official Daily Attempt state, or official Daily Share Results.
+_Avoid_: Second daily puzzle, bonus daily, streak puzzle
+
+**Free Practice Allowance**:
+Three generic Practice Puzzles per week available to free players so they can try practice without replacing Premium Access.
+_Avoid_: Unlimited free practice, targeted free practice
+
+**Targeted Practice**:
+A Premium Access learning feature that recommends Practice Puzzles focused on regions, countries, capitals, flags, or route patterns where the player has weaker historical performance.
+_Avoid_: Personalized daily puzzle, paid official advantage
+
+**Recent Archive Window**:
+The three most recent archived Daily Puzzles available to free players after each puzzle's UTC day ends.
+_Avoid_: Free full archive, replay mode
+
+**Full Archive Access**:
+The Premium Access feature that unlocks the complete Puzzle Archive beyond the Recent Archive Window.
+_Avoid_: Premium daily puzzle, paid streak recovery
+
+**Premium Theme**:
+A cosmetic visual theme included in Premium Access. Premium Themes must not affect scoring, hint behavior, route feedback, or any official attempt rule.
+_Avoid_: Gameplay modifier, paid route advantage
+
+**Soft Paywall**:
+A contextual premium prompt shown when a free player opens a Premium Expansion feature. It previews the feature's value, offers upgrade and restore actions when purchases exist, and provides a free alternative without interrupting the Free Daily Puzzle.
+_Avoid_: Hard blocker, interstitial ad, forced checkout
+
+**Premium Preview**:
+A limited view of a Premium Expansion feature that shows the feature exists and communicates its value without revealing the useful depth reserved for Premium Access.
+_Avoid_: Hidden premium feature, free full premium content
+
 **Daily Streak**:
 The count of consecutive daily puzzles completed by the player with a valid route within the guess limit. Failed daily attempts break the streak; star ratings and route hints do not affect it.
 _Avoid_: Perfect streak, mastery streak
+
+**Basic Stats**:
+Free progress summaries that support the daily habit, such as current streak, best streak, total solves, today's result, and simple solve rate.
+_Avoid_: Premium stats, detailed analytics
+
+**Advanced Stats**:
+Premium progress analysis that helps players understand long-term learning patterns, such as full archive history, per-country performance, checkpoint accuracy trends, hint usage trends, route efficiency history, shortest route delta history, calendar heatmaps, and difficult-country summaries.
+_Avoid_: Basic streak, today's result
 
 **Given Country**:
 The start or destination country supplied by a route puzzle. Given countries are not route guesses and do not trigger checkpoint challenges; the destination is connected automatically when bordered by the active guessed-country network.
@@ -164,6 +272,10 @@ _Avoid_: Grade, rank
 A spoiler-free summary of a daily attempt that can include puzzle number or date, solved or failed status, guesses used, shortest route delta, checkpoint stars, route hints, puzzle score, and a submission-ordered route feedback pattern for every budget-consuming guess, but not country names. Checkpoint results appear in the text summary rather than the route feedback pattern.
 _Avoid_: Solution share, route reveal
 
+**Entitlement-Neutral Share Result**:
+The rule that official Daily Share Results do not show whether the player is free or premium and do not include premium branding, paywall prompts, or upgrade messaging.
+_Avoid_: Premium share badge, upsell share text, paid status flex
+
 **About Section**:
 A required v1 surface that explains the country list policy, border data policy, land-border-only route rules, and why territories, dependencies, disputed states, partially recognized states, sea crossings, bridges, tunnels, and territory-based links may be absent.
 _Avoid_: Marketing page, help page
@@ -232,6 +344,10 @@ _Avoid_: Enlarged country, omitted country
 A supplemental, non-blocking prompt that the player can open for an active route guess, such as identifying that country's flag or capital. It has one scored attempt, reveals the answer after the attempt, does not determine whether the route guess is valid, and should appear as a contextual panel or bottom sheet rather than an interrupting full-screen modal.
 _Avoid_: Mini-game, side quest, pop-up quiz
 
+**Checkpoint Drill**:
+A standalone, non-official practice activity focused on flags, capitals, country shapes, or weak-country knowledge outside the Daily Puzzle. Targeted Checkpoint Drills are Premium Access features.
+_Avoid_: Daily checkpoint, official attempt checkpoint, paid checkpoint advantage
+
 **Guess List**:
 A submission-ordered list of route guesses that acts as the primary control surface for checkpoint challenges and route guess ratings. It includes inactive guesses, marking them as inactive until retroactive activation; active rows show compact star and checkpoint action controls, and selecting a guess list item can focus the corresponding country on the map.
 _Avoid_: Answer log, route sidebar
@@ -251,7 +367,3 @@ _Avoid_: Capital mini-game, capital round, free-text capital prompt
 **Canonical Capital**:
 The single capital accepted for a country in scored capital checkpoints.
 _Avoid_: Administrative capital, alternate capital, de facto capital
-
-**Feature Gate**:
-A configurable rule that controls whether an already-built feature is available to a player, such as premium-only access.
-_Avoid_: Missing feature, separate edition
