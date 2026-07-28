@@ -146,7 +146,7 @@ export default function App() {
               <View style={styles.mapGrid}>
                 {visibleCountries(loadedState).map((country) => {
                   const routeGuess = loadedState.attempt.guesses.find((item) => item.countryId === country.id);
-                  const visibility = routeGuess ? (routeGuess.active ? "active" : "inactive") : "given";
+                  const visibility = routeGuess?.routeFeedback ?? "given";
                   return (
                     <View key={country.id} style={[styles.countryTile, styles[visibility]]}>
                       <Text style={styles.countryText}>{country.name}</Text>
@@ -165,7 +165,9 @@ export default function App() {
         renderItem={({ item }) => (
           <Pressable onPress={() => Alert.alert(item.countryName, item.active ? "Active route country" : "Inactive route guess")} style={styles.guessRow}>
             <Text style={styles.guessName}>{item.countryName}</Text>
-            <Text style={item.active ? styles.activeText : styles.inactiveText}>{item.active ? "Active *" : "Inactive"}</Text>
+            <Text style={item.active ? styles.activeText : styles.inactiveText}>
+              {item.routeFeedback} · {item.active ? "Active *" : "Inactive"}
+            </Text>
           </Pressable>
         )}
       />
@@ -359,13 +361,17 @@ const styles = StyleSheet.create({
     borderColor: "#6b7280",
     backgroundColor: "#1b1b2f"
   },
-  active: {
+  optimal: {
     borderColor: "#93c5fd",
     backgroundColor: "#172544"
   },
-  inactive: {
+  viable: {
     borderColor: "#fbbf24",
     backgroundColor: "#3a2d12"
+  },
+  stranded: {
+    borderColor: "#fb7185",
+    backgroundColor: "#3d1820"
   },
   countryText: {
     color: "#f4fffb",

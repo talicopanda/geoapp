@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
-import { createState, deserializeAttempt, serializeAttempt, submitGuess } from "./index";
+import { createState, deserializeAttempt, guessLimitFor, serializeAttempt, submitGuess } from "./index";
 
 function createFixtureState() {
   return createState({
@@ -22,6 +22,7 @@ describe("Daily Puzzle skeleton", () => {
     expect(state.puzzle.startCountryId).toBe("france");
     expect(state.puzzle.destinationCountryId).toBe("turkey");
     expect(state.puzzle.guessLimit).toBe(7);
+    expect(guessLimitFor({ ...state.puzzle, shortestRouteLength: 7, guessLimit: 999 })).toBe(10);
   });
 
   it("records budget-consuming route guesses in attempt history", () => {
@@ -31,6 +32,27 @@ describe("Daily Puzzle skeleton", () => {
     expect(state.attempt.guesses[0]).toMatchObject({
       countryId: "germany",
       countryName: "Germany",
+      active: true,
+      routeStar: true,
+      routeFeedback: "optimal",
+      deadEnd: false
+    });
+  });
+
+  it("marks inactive guesses and retroactively activates them when they connect to the start network", () => {
+    const inactive = submitGuess(createFixtureState(), "Romania");
+
+    expect(inactive.attempt.guesses[0]).toMatchObject({
+      countryId: "romania",
+      active: false,
+      routeStar: false,
+      routeFeedback: "optimal"
+    });
+
+    const activated = ["Germany", "Austria", "Hungary"].reduce((state, guess) => submitGuess(state, guess), inactive);
+    const romania = activated.attempt.guesses.find((guess) => guess.countryId === "romania");
+
+    expect(romania).toMatchObject({
       active: true,
       routeStar: true
     });
@@ -69,6 +91,32 @@ describe("Daily Puzzle skeleton", () => {
     expect(failed.attempt.status).toBe("failed");
     expect(afterLock.attempt.guesses).toHaveLength(7);
     expect(afterLock.attempt.message).toBe("Today's official attempt is locked.");
+  });
+
+  it("marks viable guesses when a valid completion still exists within the guess limit", () => {
+    const state = guessMany(["Spain", "Portugal"]);
+
+    expect(state.attempt.guesses[0]).toMatchObject({
+      countryId: "spain",
+      routeFeedback: "viable",
+      deadEnd: false
+    });
+    expect(state.attempt.guesses[1]).toMatchObject({
+      countryId: "portugal",
+      routeFeedback: "viable",
+      deadEnd: false
+    });
+  });
+
+  it("marks connected dead-end route guesses as stranded when no completion fits the remaining guess limit", () => {
+    const state = guessMany(["Germany", "Austria", "Hungary", "Romania", "Spain", "Poland", "Portugal"]);
+    const portugal = state.attempt.guesses.find((guess) => guess.countryId === "portugal");
+
+    expect(portugal).toMatchObject({
+      active: true,
+      routeFeedback: "stranded",
+      deadEnd: true
+    });
   });
 
   it("serializes and deserializes attempts for Local Progress", () => {
