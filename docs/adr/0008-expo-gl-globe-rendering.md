@@ -1,0 +1,3 @@
+# Use Skia for the Starter Globe
+
+Geoapp's Starter Globe Map should use React Native Skia for a 2.5D projected globe behind the mobile `RouteMap` boundary. This avoids remounting GL contexts during route updates, removes Three.js/WebGL version coupling, and keeps drag, tap, zoom, reset, and route feedback rendering in a stable native canvas. Country geometry is projected and clipped at the globe horizon so any visible portion can render, even when the full country cannot fit on the front hemisphere. The Shared Game Engine and Daily Play Packet stay renderer-agnostic so the globe implementation can be replaced later if full native 3D or richer geometry becomes necessary.

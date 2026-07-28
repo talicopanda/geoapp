@@ -231,7 +231,16 @@ function routeFeedbackForGuess(countryId: CountryId, canComplete: boolean, puzzl
     return "optimal";
   }
 
+  if (!isCountryInPuzzleComponent(countryId, puzzle, adjacency)) {
+    return "stranded";
+  }
+
   return canComplete ? "viable" : "stranded";
+}
+
+function isCountryInPuzzleComponent(countryId: CountryId, puzzle: DailyPuzzle, adjacency: AdjacencyList): boolean {
+  const fromStart = shortestEdgeDistances([puzzle.startCountryId], adjacency);
+  return fromStart.has(countryId) && fromStart.has(puzzle.destinationCountryId);
 }
 
 function isCountryOnAnyShortestRoute(countryId: CountryId, puzzle: DailyPuzzle, adjacency: AdjacencyList): boolean {

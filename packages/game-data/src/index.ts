@@ -1,30 +1,27 @@
-import type { AdjacencyList, BorderPolicy, Country, DailyPlayPacket, DailyPuzzle, DailyScheduleEntry, DataVersion, HintConfig, ScoringConfig } from "@geoapp/contracts";
+import type {
+  AdjacencyList,
+  BorderPolicy,
+  Country,
+  DailyPlayPacket,
+  DailyPuzzle,
+  DailyScheduleEntry,
+  DataVersion,
+  HintConfig,
+  ScoringConfig
+} from "@geoapp/contracts";
+import { countries, countryMetadataSource } from "./countries";
 import { deriveConnectedComponents, shortestIntermediateRouteLength } from "./validation";
 
+export { countries, countryMetadataSource } from "./countries";
+export { countryGeometries, countryGeometrySource } from "./generated/countryGeometries";
 export { assertValidGameData, deriveConnectedComponents, shortestIntermediateRouteLength, validateGameData } from "./validation";
 
 export const gameDataVersion: DataVersion = {
   countries: "countries-v1-2026-07-28",
   adjacency: "adjacency-v1-2026-07-28",
-  assets: "assets-v1-2026-07-28",
+  assets: "assets-v2-natural-earth-10m-2026-07-30",
   scoring: "scoring-v1-2026-07-28"
 };
-
-export const countries: Country[] = [
-  country("france", "France", "Paris", ["fr"]),
-  country("germany", "Germany", "Berlin", ["deutschland"]),
-  country("austria", "Austria", "Vienna"),
-  country("hungary", "Hungary", "Budapest"),
-  country("romania", "Romania", "Bucharest"),
-  country("bulgaria", "Bulgaria", "Sofia"),
-  country("turkey", "Turkey", "Ankara", ["turkiye"]),
-  country("spain", "Spain", "Madrid"),
-  country("portugal", "Portugal", "Lisbon"),
-  country("poland", "Poland", "Warsaw"),
-  country("ukraine", "Ukraine", "Kyiv"),
-  country("georgia", "Georgia", "Tbilisi"),
-  country("greece", "Greece", "Athens")
-];
 
 export const adjacency: AdjacencyList = {
   france: ["germany", "spain"],
@@ -41,6 +38,7 @@ export const adjacency: AdjacencyList = {
   georgia: ["turkey"],
   greece: ["bulgaria"]
 };
+
 
 export const borderPolicy: BorderPolicy = {
   landBordersOnly: true,
@@ -139,18 +137,6 @@ export function getBundledDailyPlayPacket(now = new Date()): DailyPlayPacket {
   };
 }
 
-function country(id: string, name: string, capital: string, aliases: string[] = []): Country {
-  return {
-    id,
-    name,
-    aliases,
-    capital,
-    routeEligible: true,
-    endpointEligible: id !== "georgia",
-    flagAssetKey: `flag:${id}`,
-    geometryAssetKey: `geometry:${id}`
-  };
-}
 
 function daily(id: string, utcDate: string, startCountryId: string, destinationCountryId: string): DailyScheduleEntry {
   return {

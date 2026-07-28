@@ -119,6 +119,18 @@ describe("Daily Puzzle skeleton", () => {
     });
   });
 
+  it("accepts off-route countries from the full catalog and marks them stranded", () => {
+    const state = submitGuess(createFixtureState(), "Brazil");
+
+    expect(state.attempt.guesses[0]).toMatchObject({
+      countryId: "bra",
+      countryName: "Brazil",
+      active: false,
+      routeFeedback: "stranded",
+      deadEnd: false
+    });
+  });
+
   it("serializes and deserializes attempts for Local Progress", () => {
     const state = submitGuess(createFixtureState(), "Germany");
     const restored = deserializeAttempt(serializeAttempt(state.attempt));

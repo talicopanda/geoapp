@@ -18,6 +18,17 @@ export type Country = {
   geometryAssetKey: string;
 };
 
+export type CountryGeometry = {
+  countryId: CountryId;
+  assetKey: string;
+  pathData: string;
+  labelPoint: {
+    x: number;
+    y: number;
+  };
+  tiny: boolean;
+};
+
 export type AdjacencyList = Record<CountryId, CountryId[]>;
 
 export type BorderPolicy = {

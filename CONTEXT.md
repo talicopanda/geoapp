@@ -225,8 +225,8 @@ A country submitted after it has already been guessed in the same route puzzle. 
 _Avoid_: Duplicate answer, second attempt
 
 **Route Feedback**:
-Immediate color feedback shown on route guesses based on the player's current guessed-country network and all possible completions. Optimal feedback indicates the guessed country belongs to any shortest route, viable feedback indicates a still-solvable network within the guess limit, and stranded feedback indicates no network can finish within the guess limit from the current state; the app should explain the colors once and keep the legend available.
-_Avoid_: Distance clue, correctness label
+Immediate color feedback shown on route guesses based on the player's current guessed-country network and all possible completions. Optimal feedback indicates the guessed country belongs to any shortest route, viable feedback indicates a still-solvable network within the guess limit, and stranded feedback indicates no network can finish within the guess limit from the current state; active/inactive route connection is shown as a separate state rather than as another feedback color.
+_Avoid_: Distance clue, correctness label, five-state feedback
 
 **Invalid Route Guess**:
 A real country submitted by the player that is not connected to the start country through guessed countries. It consumes one guess, is not active, and does not trigger checkpoint challenges, but it is still shown on the map as feedback.
@@ -329,16 +329,40 @@ A high-penalty route hint that reveals one country from a shortest path between 
 _Avoid_: Random hint, direction hint
 
 **Map Visibility**:
-The rule that the map initially shows only the start country and destination country, then shows each guessed country's borders and name. Route hints can reveal additional route information such as borders or first letters.
-_Avoid_: Full map, labeled map
+The rule that the map initially shows only the start country and destination country, then shows each guessed country's shape without drawing country names directly on the country. Country names appear through focused map legend or tooltip UI; route hints can reveal additional route information such as borders or first letters.
+_Avoid_: Full map, always-labeled map
 
 **Country Shape**:
 The real geographic outline used to represent a country on the map and in shape-based hints or challenges.
 _Avoid_: Adjacency node, abstract graph node
 
+**Starter Globe Map**:
+The initial interactive 2.5D globe surface for route puzzles, showing an ocean sphere with only the start country, destination country, guesses, and hinted countries visible. It supports automatic endpoint centering, country focus, rotation, zoom, reset, and route feedback while keeping full atlas exploration out of early scope.
+_Avoid_: Flat map foundation, cinematic 3D globe, full world explorer
+
+**Horizon-Clipped Country Rendering**:
+The rule that a country should render whenever any portion of its projected shape is on the visible side of the globe. The renderer clips hidden geometry at the globe horizon instead of hiding the entire country based on a centroid, label point, or route status.
+_Avoid_: Centroid visibility, all-or-nothing country drawing, hidden partial country
+
+**Focused Map Legend**:
+A map-adjacent label or tooltip that identifies the currently focused country and its route status without painting permanent names onto country shapes.
+_Avoid_: Country label, map annotation, tooltip-only rule
+
+**Endpoint Fit**:
+The Starter Globe Map's initial camera framing that rotates and zooms the globe so the start and destination countries are both comfortably visible with padding.
+_Avoid_: Midpoint centering, single-country focus, random globe pose
+
+**Visible Route Fit**:
+The Starter Globe Map's camera framing after a route guess that attempts to keep the start country, destination country, and camera-eligible visible route countries comfortably in view. If that set spans too much of the globe to remain readable, such as crossing opposite sides of the sphere or requiring excessive zoom-out, the camera returns to Endpoint Fit.
+_Avoid_: Latest-guess centering, camera jump, unbounded zoom-out
+
+**Camera-Eligible Route Country**:
+A visible route country that appears in at least one route completion reachable within the guess limit. Countries that cannot appear in any reachable route are still drawn after being guessed, but they do not influence Visible Route Fit.
+_Avoid_: Active-only camera country, all-guesses camera fit, hidden invalid guess
+
 **Tiny Country Affordance**:
-A map inset or selectable marker used when a country's real geographic outline is too small to interact with reliably.
-_Avoid_: Enlarged country, omitted country
+An interaction aid such as an enlarged hit target, halo, or callout dot used when a country's real geographic outline is too small to tap reliably. It should support selection without replacing the real country shape with misleading geography.
+_Avoid_: Enlarged country, omitted country, fake country shape
 
 **Checkpoint Challenge**:
 A supplemental, non-blocking prompt that the player can open for an active route guess, such as identifying that country's flag or capital. It has one scored attempt, reveals the answer after the attempt, does not determine whether the route guess is valid, and should appear as a contextual panel or bottom sheet rather than an interrupting full-screen modal.
