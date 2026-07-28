@@ -70,7 +70,7 @@ export default function App() {
     return fixtureCountries.find((country) => country.id === countryId)?.name ?? countryId;
   }
 
-  async function handleGuess(rawGuess = guess) {
+  async function handleGuess(rawGuess: string) {
     const nextState = submitGuess(loadedState, rawGuess);
     await saveDailyAttempt(today, serializeAttempt(nextState.attempt));
     setState(nextState);
@@ -84,7 +84,7 @@ export default function App() {
         keyExtractor={(item) => item.countryId}
         ListHeaderComponent={
           <View>
-            <View style={styles.panel}>
+            <View style={[styles.panel, styles.headerPanel]}>
               <View style={styles.headerRow}>
                 <View>
                   <Text style={styles.eyebrow}>UTC Daily {today}</Text>
@@ -108,20 +108,15 @@ export default function App() {
 
               <View style={styles.countrySelect}>
                 <Text style={styles.label}>Country Select</Text>
-                <View style={styles.inputRow}>
-                  <TextInput
-                    value={guess}
-                    onChangeText={setGuess}
-                    placeholder="Type a country"
+                <TextInput
+                  value={guess}
+                  onChangeText={setGuess}
+                  placeholder="Type a country"
                   placeholderTextColor="#8f95b2"
-                    autoCapitalize="words"
-                    editable={!locked}
-                    style={styles.input}
-                  />
-                  <Pressable disabled={locked} onPress={() => handleGuess()} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed, locked && styles.disabledButton]}>
-                    <Text style={styles.buttonText}>Guess</Text>
-                  </Pressable>
-                </View>
+                  autoCapitalize="words"
+                  editable={!locked}
+                  style={styles.input}
+                />
 
                 {normalizedGuess.length > 0 && !locked ? (
                   <View style={styles.suggestionsOverlay}>
@@ -201,6 +196,10 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3
   },
+  headerPanel: {
+    zIndex: 30,
+    elevation: 30
+  },
   headerRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -274,13 +273,8 @@ const styles = StyleSheet.create({
     position: "relative",
     zIndex: 20
   },
-  inputRow: {
-    marginTop: 6,
-    flexDirection: "row",
-    gap: 8
-  },
   input: {
-    flex: 1,
+    marginTop: 6,
     minHeight: 44,
     borderRadius: 8,
     borderWidth: 1,
@@ -288,24 +282,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     color: "#f4fffb",
     backgroundColor: "#0d0d20"
-  },
-  button: {
-    minHeight: 44,
-    borderRadius: 8,
-    backgroundColor: "#c4b5fd",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16
-  },
-  buttonPressed: {
-    backgroundColor: "#a78bfa"
-  },
-  disabledButton: {
-    backgroundColor: "#34344a"
-  },
-  buttonText: {
-    color: "#100b1f",
-    fontWeight: "800"
   },
   suggestionsOverlay: {
     position: "absolute",
@@ -322,7 +298,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.32,
     shadowRadius: 16,
-    elevation: 8
+    zIndex: 60,
+    elevation: 60
   },
   suggestion: {
     minHeight: 40,

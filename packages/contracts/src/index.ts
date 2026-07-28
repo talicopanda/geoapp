@@ -20,6 +20,15 @@ export type Country = {
 
 export type AdjacencyList = Record<CountryId, CountryId[]>;
 
+export type BorderPolicy = {
+  landBordersOnly: true;
+  excludedLinkTypes: string[];
+  documentedExceptions: Array<{
+    countryIds: [CountryId, CountryId];
+    reason: string;
+  }>;
+};
+
 export type DailyPuzzle = {
   id: string;
   utcDate: string;
@@ -27,6 +36,13 @@ export type DailyPuzzle = {
   destinationCountryId: CountryId;
   shortestRouteLength: number;
   guessLimit: number;
+};
+
+export type DailyScheduleEntry = {
+  id: string;
+  utcDate: string;
+  startCountryId: CountryId;
+  destinationCountryId: CountryId;
 };
 
 export type ScoringConfig = {
