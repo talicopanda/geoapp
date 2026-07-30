@@ -17,10 +17,12 @@ export type RouteMapCountry = {
 export function buildRouteMapCountries(options: {
   state: DailyPuzzleState;
   geometries: CountryGeometry[];
+  backdropGeometries?: CountryGeometry[];
   focusedCountryId?: CountryId | null;
 }): RouteMapCountry[] {
   const countryById = new Map(options.state.countries.map((country) => [country.id, country]));
   const geometryById = new Map(options.geometries.map((geometry) => [geometry.countryId, geometry]));
+  const backdropGeometryById = new Map((options.backdropGeometries ?? options.geometries).map((geometry) => [geometry.countryId, geometry]));
   const guessById = new Map(options.state.attempt.guesses.map((guess) => [guess.countryId, guess]));
   const finished = options.state.attempt.status !== "in-progress";
   const visibleIds = new Set<CountryId>([options.state.puzzle.startCountryId, options.state.puzzle.destinationCountryId]);
@@ -34,11 +36,11 @@ export function buildRouteMapCountries(options: {
     .map((countryId) => {
       const country = countryById.get(countryId);
       if (!country) return null;
-      const geometry = geometryById.get(countryId);
+      const visible = visibleIds.has(countryId);
+      const geometry = visible ? geometryById.get(countryId) : backdropGeometryById.get(countryId);
       if (!geometry) return null;
 
       const guess = guessById.get(countryId);
-      const visible = visibleIds.has(countryId);
       const feedback = visible ? guess?.routeFeedback ?? (options.state.attempt.result?.status === "failed" && options.state.attempt.result.shortestRoute.includes(countryId) ? "review" : "given") : "backdrop";
       const givenRole = givenRoleFor(countryId, options.state);
       const active = guess?.active ?? true;

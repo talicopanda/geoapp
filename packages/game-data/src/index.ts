@@ -13,7 +13,7 @@ import { countries, countryMetadataSource } from "./countries";
 import { deriveConnectedComponents, shortestIntermediateRouteLength } from "./validation";
 
 export { countries, countryMetadataSource } from "./countries";
-export { countryGeometries, countryGeometrySource } from "./generated/countryGeometries";
+export { countryBackdropGeometries, countryBackdropGeometrySource, countryGeometries, countryGeometrySource } from "./generated/countryGeometries";
 export { assertValidGameData, deriveConnectedComponents, shortestIntermediateRouteLength, validateGameData } from "./validation";
 
 export const gameDataVersion: DataVersion = {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { Canvas, Circle, Group, Path } from "@shopify/react-native-skia";
 import type { CountryId } from "@geoapp/contracts";
-import { countryGeometries } from "@geoapp/game-data";
+import { countryBackdropGeometries, countryGeometries } from "@geoapp/game-data";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
 import { buildRouteGlobeCameraFit, buildRouteGlobeCountries } from "./routeGlobeModel";
 import { normalizeGlobeRotation, pickProjectedCountry, projectCoordinateLine, projectRouteCountries, rotationFromCameraFit, type GlobeRotation } from "./routeGlobeProjection";
@@ -45,6 +45,7 @@ export function RouteMap(props: RouteMapProps) {
       buildRouteGlobeCountries({
         state: props.state,
         geometries: countryGeometries,
+        backdropGeometries: countryBackdropGeometries,
         focusedCountryId: props.focusedCountryId
       }),
     [props.focusedCountryId, props.state]

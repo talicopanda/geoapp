@@ -24,6 +24,7 @@ type NaturalEarthCollection = {
 const naturalEarthUrl = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson";
 const naturalEarthScale = "1:10m";
 const simplificationTolerance = 0.22;
+const backdropSimplificationTolerance = 1.8;
 const coordinatePrecision = 1;
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const outputPath = resolve(scriptDir, "../src/generated/countryGeometries.ts");
@@ -37,7 +38,12 @@ async function main() {
   const geometries = countries.flatMap((country) => {
     const feature = findFeature(country, featuresByCode, collection.features);
     if (!feature) return [];
-    return [countryGeometry(country.id, feature)];
+    return [countryGeometry(country.id, feature, simplificationTolerance, "geometry")];
+  });
+  const backdropGeometries = countries.flatMap((country) => {
+    const feature = findFeature(country, featuresByCode, collection.features);
+    if (!feature) return [];
+    return [countryGeometry(country.id, feature, backdropSimplificationTolerance, "geometry-backdrop")];
   });
 
   const missing = countries.filter((country) => !geometries.some((geometry) => geometry.countryId === country.id));
@@ -45,8 +51,8 @@ async function main() {
     throw new Error(`Missing Natural Earth geometry for: ${missing.map((country) => `${country.name} (${country.id})`).join(", ")}`);
   }
 
-  await writeFile(outputPath, renderGeneratedFile(geometries), "utf8");
-  console.log(`Generated ${geometries.length} Natural Earth country geometries at ${outputPath}`);
+  await writeFile(outputPath, renderGeneratedFile(geometries, backdropGeometries), "utf8");
+  console.log(`Generated ${geometries.length} Natural Earth country geometries and ${backdropGeometries.length} backdrop geometries at ${outputPath}`);
 }
 
 function buildFeatureIndex(features: NaturalEarthFeature[]): Map<string, NaturalEarthFeature> {
@@ -75,23 +81,23 @@ function findFeature(country: (typeof countries)[number], featuresByCode: Map<st
   );
 }
 
-function countryGeometry(countryId: string, feature: NaturalEarthFeature) {
+function countryGeometry(countryId: string, feature: NaturalEarthFeature, tolerance: number, assetKeyPrefix: "geometry" | "geometry-backdrop") {
   const polygons = feature.geometry.type === "Polygon" ? [feature.geometry.coordinates as GeoJsonPolygon] : (feature.geometry.coordinates as GeoJsonMultiPolygon);
   const rings = polygons.flat();
   const label = labelPoint(feature, rings);
-  const pathData = rings.map(ringToPath).filter(Boolean).join(" ");
+  const pathData = rings.map((ring) => ringToPath(ring, tolerance)).filter(Boolean).join(" ");
 
   return {
     countryId,
-    assetKey: `geometry:${countryId}`,
+    assetKey: `${assetKeyPrefix}:${countryId}`,
     pathData,
     labelPoint: label,
     tiny: isTiny(feature, rings)
   };
 }
 
-function ringToPath(ring: GeoJsonPosition[]): string {
-  const points = simplifyPoints(dedupePoints(ring.map(positionToSourcePoint)), simplificationTolerance);
+function ringToPath(ring: GeoJsonPosition[], tolerance: number): string {
+  const points = simplifyPoints(dedupePoints(ring.map(positionToSourcePoint)), tolerance);
   if (points.length < 3) return "";
   const [first, ...rest] = points;
   return `M${first.x} ${first.y} ${rest.map((point) => `L${point.x} ${point.y}`).join(" ")} Z`;
@@ -164,7 +170,7 @@ function perpendicularDistance(point: { x: number; y: number }, lineStart: { x: 
   return Math.abs(dy * point.x - dx * point.y + lineEnd.x * lineStart.y - lineEnd.y * lineStart.x) / Math.hypot(dx, dy);
 }
 
-function renderGeneratedFile(geometries: ReturnType<typeof countryGeometry>[]): string {
+function renderGeneratedFile(geometries: ReturnType<typeof countryGeometry>[], backdropGeometries: ReturnType<typeof countryGeometry>[]): string {
   return `import type { CountryGeometry } from "@geoapp/contracts";
 
 export const countryGeometrySource = {
@@ -178,7 +184,20 @@ export const countryGeometrySource = {
   boundaryPolicy: "Natural Earth draws de facto boundaries by default"
 } as const;
 
+export const countryBackdropGeometrySource = {
+  name: "Natural Earth Admin 0 Countries Backdrop",
+  url: "${naturalEarthUrl}",
+  scale: "${naturalEarthScale}",
+  simplificationTolerance: ${backdropSimplificationTolerance},
+  coordinatePrecision: ${coordinatePrecision},
+  precision: "${naturalEarthScale} Natural Earth Admin 0 countries converted from lon/lat GeoJSON and simplified with Douglas-Peucker tolerance ${backdropSimplificationTolerance} for muted review-mode backdrop rendering",
+  license: "Public domain",
+  boundaryPolicy: "Natural Earth draws de facto boundaries by default"
+} as const;
+
 export const countryGeometries: CountryGeometry[] = ${JSON.stringify(geometries, null, 2)};
+
+export const countryBackdropGeometries: CountryGeometry[] = ${JSON.stringify(backdropGeometries, null, 2)};
 `;
 }
 

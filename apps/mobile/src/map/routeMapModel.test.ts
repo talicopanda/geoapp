@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countryGeometries, fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
+import { countryBackdropGeometries, countryGeometries, fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
 import { createState, submitGuess } from "@geoapp/game-engine";
 import { buildRouteMapCountries } from "./routeMapModel";
 
@@ -115,9 +115,10 @@ describe("route map model", () => {
 
   it("reveals the greyed world map behind highlighted guesses after route completion", () => {
     const state = ["Germany", "Austria", "Hungary", "Romania", "Bulgaria"].reduce((current, guess) => submitGuess(current, guess), fixtureState());
-    const countries = buildRouteMapCountries({ state, geometries: countryGeometries });
+    const countries = buildRouteMapCountries({ state, geometries: countryGeometries, backdropGeometries: countryBackdropGeometries });
     const germany = countries.find((country) => country.country.id === "germany");
     const brazil = countries.find((country) => country.country.id === "bra");
+    const foregroundBrazil = countryGeometries.find((geometry) => geometry.countryId === "bra");
 
     expect(state.attempt.status).toBe("completed");
     expect(countries).toHaveLength(fixtureCountries.length);
@@ -132,5 +133,6 @@ describe("route map model", () => {
       focused: false,
       accessibilityLabel: "Brazil, world map backdrop country"
     });
+    expect(brazil?.geometry.pathData.length).toBeLessThan(foregroundBrazil?.pathData.length ?? 0);
   });
 });
