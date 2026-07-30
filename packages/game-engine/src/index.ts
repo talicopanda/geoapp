@@ -94,7 +94,9 @@ export function submitGuess(state: DailyPuzzleState, rawGuess: string): DailyPuz
     active: false,
     routeStar: false,
     routeFeedback: "stranded",
-    deadEnd: false
+    deadEnd: false,
+    flagCheckpoint: null,
+    capitalCheckpoint: null
   });
 
   recomputeRouteState(attempt, puzzle, state.adjacency);
@@ -135,6 +137,80 @@ export function visibleCountries(state: DailyPuzzleState): Country[] {
   const ids = new Set<CountryId>([state.puzzle.startCountryId, state.puzzle.destinationCountryId]);
   state.attempt.guesses.forEach((guess) => ids.add(guess.countryId));
   return [...ids].map((id) => countryById(state.countries, id)).filter((country): country is Country => Boolean(country));
+}
+
+export function routeGuessStars(guess: RouteGuess): number {
+  return [guess.routeStar, guess.flagCheckpoint?.correct, guess.capitalCheckpoint?.correct].filter(Boolean).length;
+}
+
+export function flagCheckpointOptions(state: DailyPuzzleState, countryId: CountryId): Country[] {
+  const answer = countryById(state.countries, countryId);
+  if (!answer) return [];
+
+  const distractors = state.countries
+    .filter((country) => country.id !== countryId)
+    .sort((left, right) => deterministicRank(`${countryId}:${left.id}`) - deterministicRank(`${countryId}:${right.id}`))
+    .slice(0, 27);
+
+  return [answer, ...distractors].sort((left, right) => deterministicRank(`${countryId}:option:${left.id}`) - deterministicRank(`${countryId}:option:${right.id}`));
+}
+
+export function capitalCheckpointOptions(state: DailyPuzzleState, query: string): string[] {
+  const normalizedQuery = normalize(query);
+  return state.countries
+    .map((country) => country.capital)
+    .filter((capital, index, capitals) => capitals.indexOf(capital) === index)
+    .filter((capital) => normalize(capital).includes(normalizedQuery))
+    .sort((left, right) => left.localeCompare(right))
+    .slice(0, 12);
+}
+
+export function submitFlagCheckpoint(state: DailyPuzzleState, countryId: CountryId, selectedCountryId: CountryId): DailyPuzzleState {
+  const attempt = cloneAttempt(state.attempt);
+  const guess = attempt.guesses.find((candidate) => candidate.countryId === countryId);
+  const selectedCountry = countryById(state.countries, selectedCountryId);
+
+  if (!guess || !guess.active || guess.flagCheckpoint || !selectedCountry) {
+    return withAttempt(state, {
+      ...attempt,
+      message: "Flag checkpoint is not available."
+    });
+  }
+
+  guess.flagCheckpoint = {
+    selectedCountryId,
+    answerCountryId: countryId,
+    correct: selectedCountryId === countryId
+  };
+
+  return withAttempt(state, {
+    ...attempt,
+    message: guess.flagCheckpoint.correct ? `Correct flag for ${guess.countryName}.` : `${guess.countryName}'s flag revealed.`
+  });
+}
+
+export function submitCapitalCheckpoint(state: DailyPuzzleState, countryId: CountryId, selectedCapital: string): DailyPuzzleState {
+  const attempt = cloneAttempt(state.attempt);
+  const guess = attempt.guesses.find((candidate) => candidate.countryId === countryId);
+  const answerCountry = countryById(state.countries, countryId);
+
+  if (!guess || !guess.active || guess.capitalCheckpoint || !answerCountry) {
+    return withAttempt(state, {
+      ...attempt,
+      message: "Capital checkpoint is not available."
+    });
+  }
+
+  guess.capitalCheckpoint = {
+    selectedCapital,
+    answerCapital: answerCountry.capital,
+    correct: normalize(selectedCapital) === normalize(answerCountry.capital)
+  };
+
+  return withAttempt(state, {
+    ...attempt,
+    message: guess.capitalCheckpoint.correct ? `Correct capital for ${guess.countryName}.` : `${guess.countryName}'s capital revealed.`
+  });
 }
 
 export function findCountry(countries: Country[], query: string): Country | null {
@@ -319,7 +395,11 @@ function shortestEdgeDistances(sources: CountryId[], adjacency: AdjacencyList): 
 function cloneAttempt(attempt: DailyAttempt): DailyAttempt {
   return {
     ...attempt,
-    guesses: attempt.guesses.map((guess) => ({ ...guess }))
+    guesses: attempt.guesses.map((guess) => ({
+      ...guess,
+      flagCheckpoint: guess.flagCheckpoint ? { ...guess.flagCheckpoint } : null,
+      capitalCheckpoint: guess.capitalCheckpoint ? { ...guess.capitalCheckpoint } : null
+    }))
   };
 }
 
@@ -343,6 +423,14 @@ function normalize(value: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+}
+
+function deterministicRank(value: string): number {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
+  }
+  return hash;
 }
 
 function isSerializedAttempt(value: unknown): value is DailyAttempt {

@@ -90,6 +90,20 @@ export type RouteGuess = {
   routeStar: boolean;
   routeFeedback: RouteFeedback;
   deadEnd: boolean;
+  flagCheckpoint: FlagCheckpointAttempt | null;
+  capitalCheckpoint: CapitalCheckpointAttempt | null;
+};
+
+export type FlagCheckpointAttempt = {
+  selectedCountryId: CountryId;
+  answerCountryId: CountryId;
+  correct: boolean;
+};
+
+export type CapitalCheckpointAttempt = {
+  selectedCapital: string;
+  answerCapital: string;
+  correct: boolean;
 };
 
 export type DailyAttempt = {
