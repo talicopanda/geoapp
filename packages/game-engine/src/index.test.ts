@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
-import { createState, deserializeAttempt, guessLimitFor, serializeAttempt, submitGuess } from "./index";
+import { capitalCheckpointOptions, createState, deserializeAttempt, flagCheckpointOptions, guessLimitFor, routeGuessStars, serializeAttempt, submitCapitalCheckpoint, submitFlagCheckpoint, submitGuess } from "./index";
 
 function createFixtureState() {
   return createState({
@@ -35,7 +35,9 @@ describe("Daily Puzzle skeleton", () => {
       active: true,
       routeStar: true,
       routeFeedback: "optimal",
-      deadEnd: false
+      deadEnd: false,
+      flagCheckpoint: null,
+      capitalCheckpoint: null
     });
   });
 
@@ -137,5 +139,51 @@ describe("Daily Puzzle skeleton", () => {
 
     expect(restored?.status).toBe("in-progress");
     expect(restored?.guesses[0]?.countryId).toBe("germany");
+  });
+
+  it("offers deterministic twenty-eight-option flag checkpoints for an active guess", () => {
+    const state = submitGuess(createFixtureState(), "Germany");
+    const options = flagCheckpointOptions(state, "germany");
+
+    expect(options).toHaveLength(28);
+    expect(options.some((country) => country.id === "germany")).toBe(true);
+    expect(flagCheckpointOptions(state, "germany").map((country) => country.id)).toEqual(options.map((country) => country.id));
+  });
+
+  it("scores flag checkpoints once and reveals the answer", () => {
+    const state = submitGuess(createFixtureState(), "Germany");
+    const correct = submitFlagCheckpoint(state, "germany", "germany");
+    const repeat = submitFlagCheckpoint(correct, "germany", "france");
+
+    expect(correct.attempt.guesses[0].flagCheckpoint).toEqual({
+      selectedCountryId: "germany",
+      answerCountryId: "germany",
+      correct: true
+    });
+    expect(routeGuessStars(correct.attempt.guesses[0])).toBe(2);
+    expect(repeat.attempt.guesses[0].flagCheckpoint?.selectedCountryId).toBe("germany");
+    expect(repeat.attempt.message).toBe("Flag checkpoint is not available.");
+  });
+
+  it("blocks checkpoint attempts for inactive guesses until retroactive activation", () => {
+    const inactive = submitGuess(createFixtureState(), "Romania");
+    const blocked = submitCapitalCheckpoint(inactive, "romania", "Bucharest");
+    const active = ["Germany", "Austria", "Hungary"].reduce((state, guess) => submitGuess(state, guess), inactive);
+    const scored = submitCapitalCheckpoint(active, "romania", "Bucharest");
+
+    expect(blocked.attempt.guesses[0].capitalCheckpoint).toBeNull();
+    expect(blocked.attempt.message).toBe("Capital checkpoint is not available.");
+    expect(scored.attempt.guesses.find((guess) => guess.countryId === "romania")?.capitalCheckpoint).toEqual({
+      selectedCapital: "Bucharest",
+      answerCapital: "Bucharest",
+      correct: true
+    });
+  });
+
+  it("filters possible capital checkpoint answers across the world catalog", () => {
+    const state = createFixtureState();
+
+    expect(capitalCheckpointOptions(state, "buch")).toContain("Bucharest");
+    expect(capitalCheckpointOptions(state, "xyz")).toEqual([]);
   });
 });
