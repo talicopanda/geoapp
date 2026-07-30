@@ -3,6 +3,8 @@ import {
   adjacency,
   borderPolicy,
   countries,
+  countryGeometries,
+  countryGeometrySource,
   dailySchedule,
   gameDataVersion,
   getDailyScheduleEntry,
@@ -31,6 +33,26 @@ describe("curated game data", () => {
     expect(result.valid).toBe(true);
     expect(result.errors).toEqual([]);
     expect(result.connectedComponents).toContainEqual(expect.arrayContaining(["france", "turkey", "greece"]));
+  });
+
+  it("keeps Country Select backed by the full UN Member State catalog instead of only route countries", () => {
+    expect(countries).toHaveLength(193);
+    expect(countries.find((country) => country.id === "bra")).toMatchObject({
+      name: "Brazil",
+      routeEligible: false,
+      endpointEligible: false
+    });
+    expect(countries.find((country) => country.id === "france")).toMatchObject({
+      name: "France",
+      routeEligible: true,
+      endpointEligible: true
+    });
+  });
+
+  it("bundles Natural Earth geometry for every supported country", () => {
+    expect(countryGeometrySource.name).toBe("Natural Earth Admin 0 Countries");
+    expect(countryGeometries).toHaveLength(countries.length);
+    expect(new Set(countryGeometries.map((geometry) => geometry.countryId))).toEqual(new Set(countries.map((country) => country.id)));
   });
 
   it("serves scheduled puzzle metadata with a computed route length and guess limit", () => {
