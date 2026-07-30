@@ -2,7 +2,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from "rea
 import { describe, expect, it, vi } from "vitest";
 import { countryGeometries, fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
 import { createState, submitGuess } from "@geoapp/game-engine";
-import { globeFeedbackColors, routeFitZoom, routeMapRenderCountries, routeMapTooltipMeta, RouteMap } from "./RouteMap";
+import { globeFeedbackColors, routeFitZoom, routeMapGestureIsTap, routeMapRenderCountries, routeMapTooltipMeta, RouteMap } from "./RouteMap";
 import { buildRouteGlobeCountries } from "./routeGlobeModel";
 
 vi.mock("react", async () => {
@@ -148,6 +148,12 @@ describe("RouteMap component", () => {
     expect(idleCountries.some((country) => country.feedback === "backdrop")).toBe(true);
     expect(dragCountries.some((country) => country.feedback === "backdrop")).toBe(false);
     expect(dragCountries.some((country) => country.country.id === "germany")).toBe(true);
+  });
+
+  it("distinguishes backdrop-preserving taps from backdrop-suspending drags", () => {
+    expect(routeMapGestureIsTap({ dx: 0, dy: 0 })).toBe(true);
+    expect(routeMapGestureIsTap({ dx: 4, dy: 4 })).toBe(true);
+    expect(routeMapGestureIsTap({ dx: 9, dy: 0 })).toBe(false);
   });
 
   it("shows backdrop country tooltips without status metadata", () => {

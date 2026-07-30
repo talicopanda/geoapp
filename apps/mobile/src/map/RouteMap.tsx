@@ -22,6 +22,7 @@ type RouteMapProps = {
 };
 
 const dragSensitivity = 0.32;
+const tapGestureThreshold = 8;
 const defaultSurfaceSize = {
   width: 320,
   height: 380
@@ -122,7 +123,6 @@ export function RouteMap(props: RouteMapProps) {
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (event) => {
           gestureActiveRef.current = true;
-          setShowBackdrop(false);
           callbacksRef.current.onGlobeGestureStart?.();
           dragStartRef.current = {
             x: event.nativeEvent.locationX,
@@ -131,6 +131,8 @@ export function RouteMap(props: RouteMapProps) {
           };
         },
         onPanResponderMove: (_event, gesture) => {
+          if (routeMapGestureIsTap(gesture)) return;
+          setShowBackdrop(false);
           applyRotation(normalizeGlobeRotation({
             longitude: normalizeLongitude(dragStartRef.current.rotation.longitude - gesture.dx * dragSensitivity),
             latitude: dragStartRef.current.rotation.latitude + gesture.dy * dragSensitivity
@@ -138,7 +140,7 @@ export function RouteMap(props: RouteMapProps) {
         },
         onPanResponderRelease: (event, gesture) => {
           endGlobeGesture();
-          if (Math.hypot(gesture.dx, gesture.dy) <= 8) {
+          if (routeMapGestureIsTap(gesture)) {
             const countryId = pickProjectedCountry({
               x: event.nativeEvent.locationX,
               y: event.nativeEvent.locationY,
@@ -250,6 +252,10 @@ export const globeFeedbackColors = {
 
 export function routeMapRenderCountries(countries: RouteGlobeCountry[], options: { showBackdrop: boolean }): RouteGlobeCountry[] {
   return options.showBackdrop ? countries : countries.filter((country) => country.feedback !== "backdrop");
+}
+
+export function routeMapGestureIsTap(gesture: { dx: number; dy: number }): boolean {
+  return Math.hypot(gesture.dx, gesture.dy) <= tapGestureThreshold;
 }
 
 export function routeMapTooltipMeta(country: RouteGlobeCountry): string | null {
