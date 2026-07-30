@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
-import type { CountryId } from "@geoapp/contracts";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
+import { flagEmojiForCountryId } from "../countries/flagEmoji";
 
 type AttemptResultSummaryProps = {
   state: DailyPuzzleState;
@@ -61,14 +61,6 @@ function ScorePill(props: { label: string; value: string }) {
       <Text style={styles.scorePillValue}>{props.value}</Text>
     </View>
   );
-}
-
-function flagEmojiForCountryId(state: DailyPuzzleState, countryId: CountryId): string {
-  const country = state.countries.find((item) => item.id === countryId);
-  if (!country) return String.fromCodePoint(0x2691);
-  const alpha2 = country.aliases.find((alias) => /^[A-Z]{2}$/.test(alias));
-  if (!alpha2) return String.fromCodePoint(0x2691);
-  return [...alpha2].map((letter) => String.fromCodePoint(127397 + letter.charCodeAt(0))).join("");
 }
 
 function formatDelta(delta: number): string {
