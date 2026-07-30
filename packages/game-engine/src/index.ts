@@ -1,10 +1,11 @@
-import type { AdjacencyList, Country, CountryId, DailyAttempt, DailyAttemptResult, DailyPuzzle, RouteFeedback, RouteGuess, ScoreBreakdown, ScoringConfig } from "@geoapp/contracts";
+import type { AdjacencyList, Country, CountryId, DailyAttempt, DailyAttemptResult, DailyPuzzle, HintConfig, RouteFeedback, RouteGuess, RouteHintKind, RouteHintUse, ScoreBreakdown, ScoringConfig } from "@geoapp/contracts";
 
 export type DailyPuzzleState = {
   puzzle: DailyPuzzle;
   countries: Country[];
   adjacency: AdjacencyList;
   scoring: ScoringConfig;
+  hints: HintConfig;
   attempt: DailyAttempt;
 };
 
@@ -13,6 +14,7 @@ export type CreateStateOptions = {
   countries: Country[];
   adjacency: AdjacencyList;
   scoring?: ScoringConfig;
+  hints?: HintConfig;
   attempt?: DailyAttempt | null;
   date?: string;
 };
@@ -25,9 +27,16 @@ const defaultScoringConfig: ScoringConfig = {
   hintPenaltyWeight: 10
 };
 
+const defaultHintConfig: HintConfig = {
+  outlinePenalty: 2,
+  letterShapePenalty: 5,
+  shortestPathPenalty: 10
+};
+
 export function createState(options: CreateStateOptions): DailyPuzzleState {
   const puzzle = withComputedGuessLimit(options.puzzle);
   const scoring = options.scoring ?? defaultScoringConfig;
+  const hints = options.hints ?? defaultHintConfig;
   const attempt = options.attempt
     ? cloneAttempt(options.attempt)
     : createAttempt({
@@ -44,6 +53,7 @@ export function createState(options: CreateStateOptions): DailyPuzzleState {
     countries: options.countries,
     adjacency: options.adjacency,
     scoring,
+    hints,
     attempt
   };
 }
@@ -54,6 +64,7 @@ export function createAttempt(options: { puzzle: DailyPuzzle; date?: string }): 
     date: options.date ?? utcDateKey(),
     status: "in-progress",
     guesses: [],
+    hints: [],
     message: "Build a land-connected network from start to destination.",
     result: null
   };
@@ -181,6 +192,32 @@ export function shortestRouteForPuzzle(puzzle: DailyPuzzle, adjacency: Adjacency
 export function shortestCompletedRouteLength(attempt: DailyAttempt, puzzle: DailyPuzzle, adjacency: AdjacencyList): number | null {
   const route = shortestCompletedRoute(attempt, puzzle, adjacency);
   return route ? route.length - 2 : null;
+}
+
+export function submitRouteHint(state: DailyPuzzleState, kind: RouteHintKind): DailyPuzzleState {
+  const attempt = cloneAttempt(state.attempt);
+
+  if (attempt.status !== "in-progress") {
+    return withAttempt(state, {
+      ...attempt,
+      message: "Today's official attempt is locked."
+    });
+  }
+
+  if (attempt.hints.some((hint) => hint.kind === kind)) {
+    return withAttempt(state, {
+      ...attempt,
+      message: `${routeHintLabel(kind)} hint is already used.`
+    });
+  }
+
+  const hint = routeHintUse(state, attempt, kind);
+  attempt.hints.push(hint);
+
+  return withAttempt(state, {
+    ...attempt,
+    message: routeHintMessage(state, hint)
+  });
 }
 
 export function flagCheckpointOptions(state: DailyPuzzleState, countryId: CountryId): Country[] {
@@ -381,7 +418,7 @@ function createScoreBreakdown(
   const routeEfficiencyPercent = totalGuesses === 0 ? 0 : boundedPercent(puzzle.shortestRouteLength / totalGuesses);
   const pathQualityPercent = shortestCompletedLength === null ? 0 : boundedPercent(puzzle.shortestRouteLength / shortestCompletedLength);
   const checkpointAccuracyPercent = checkpointStars.available === 0 ? 100 : boundedPercent(checkpointStars.earned / checkpointStars.available);
-  const hintPenaltyPoints = 0;
+  const hintPenaltyPoints = attempt.hints.reduce((total, hint) => total + hint.penalty, 0);
 
   return {
     routeEfficiency: scoreComponent("Route Efficiency", routeEfficiencyPercent, scoring.routeEfficiencyWeight),
@@ -418,6 +455,59 @@ function shortestCompletedRoute(attempt: DailyAttempt, puzzle: DailyPuzzle, adja
   return shortestPath(puzzle.startCountryId, puzzle.destinationCountryId, adjacency, allowed);
 }
 
+function routeHintUse(state: DailyPuzzleState, attempt: DailyAttempt, kind: RouteHintKind): RouteHintUse {
+  const countryIds = kind === "outline" ? outlineHintCountryIds(attempt, state.puzzle, state.adjacency) : nextUsefulCountryIds(attempt, state.puzzle, state.adjacency);
+  const firstCountry = countryIds[0] ? countryById(state.countries, countryIds[0]) : null;
+
+  return {
+    kind,
+    countryIds,
+    penalty: routeHintPenalty(kind, state.hints),
+    firstLetter: kind === "letter-shape" && firstCountry ? firstCountry.name[0].toUpperCase() : null
+  };
+}
+
+function routeHintPenalty(kind: RouteHintKind, hints: HintConfig): number {
+  if (kind === "outline") return hints.outlinePenalty;
+  if (kind === "letter-shape") return hints.letterShapePenalty;
+  return hints.shortestPathPenalty;
+}
+
+function routeHintLabel(kind: RouteHintKind): string {
+  if (kind === "outline") return "Outline";
+  if (kind === "letter-shape") return "Letter shape";
+  return "Shortest path";
+}
+
+function routeHintMessage(state: DailyPuzzleState, hint: RouteHintUse): string {
+  const country = hint.countryIds[0] ? countryById(state.countries, hint.countryIds[0]) : null;
+  if (hint.kind === "outline") return "Nearby outlines revealed.";
+  if (hint.kind === "letter-shape") return country ? `${country.name}'s shape and first letter revealed.` : "No next country hint is available.";
+  return country ? `${country.name} revealed from a shortest path.` : "No shortest path hint is available.";
+}
+
+function outlineHintCountryIds(attempt: DailyAttempt, puzzle: DailyPuzzle, adjacency: AdjacencyList): CountryId[] {
+  const guessedIds = new Set(attempt.guesses.map((guess) => guess.countryId));
+  const activeNetwork = activeNetworkIds(attempt, puzzle);
+  const revealedIds = new Set<CountryId>([puzzle.startCountryId, puzzle.destinationCountryId, ...guessedIds]);
+  return [...activeNetwork]
+    .flatMap((countryId) => neighborsOf(adjacency, countryId))
+    .filter((countryId, index, countryIds) => !revealedIds.has(countryId) && countryIds.indexOf(countryId) === index)
+    .sort();
+}
+
+function nextUsefulCountryIds(attempt: DailyAttempt, puzzle: DailyPuzzle, adjacency: AdjacencyList): CountryId[] {
+  const guessedIds = new Set(attempt.guesses.map((guess) => guess.countryId));
+  const activeNetwork = activeNetworkIds(attempt, puzzle);
+  const path = shortestPathFromAny([...activeNetwork], puzzle.destinationCountryId, adjacency);
+  const nextCountryId = path?.find((countryId) => countryId !== puzzle.startCountryId && countryId !== puzzle.destinationCountryId && !guessedIds.has(countryId));
+  return nextCountryId ? [nextCountryId] : [];
+}
+
+function activeNetworkIds(attempt: DailyAttempt, puzzle: DailyPuzzle): Set<CountryId> {
+  return new Set<CountryId>([puzzle.startCountryId, ...attempt.guesses.filter((guess) => guess.active).map((guess) => guess.countryId)]);
+}
+
 function shortestPath(startCountryId: CountryId, destinationCountryId: CountryId, adjacency: AdjacencyList, allowedCountryIds?: Set<CountryId>): CountryId[] | null {
   const queue: CountryId[] = [startCountryId];
   const previous = new Map<CountryId, CountryId | null>([[startCountryId, null]]);
@@ -432,6 +522,29 @@ function shortestPath(startCountryId: CountryId, destinationCountryId: CountryId
 
     for (const neighbor of neighborsOf(adjacency, current)) {
       if (allowedCountryIds && !allowedCountryIds.has(neighbor)) continue;
+      if (previous.has(neighbor)) continue;
+      previous.set(neighbor, current);
+      queue.push(neighbor);
+    }
+  }
+
+  return null;
+}
+
+function shortestPathFromAny(startCountryIds: CountryId[], destinationCountryId: CountryId, adjacency: AdjacencyList): CountryId[] | null {
+  const queue: CountryId[] = [...startCountryIds];
+  const previous = new Map<CountryId, CountryId | null>();
+  startCountryIds.forEach((countryId) => previous.set(countryId, null));
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current) continue;
+
+    if (current === destinationCountryId || neighborsOf(adjacency, current).includes(destinationCountryId)) {
+      return rebuildPath(current, previous);
+    }
+
+    for (const neighbor of neighborsOf(adjacency, current)) {
       if (previous.has(neighbor)) continue;
       previous.set(neighbor, current);
       queue.push(neighbor);
@@ -555,6 +668,12 @@ function cloneAttempt(attempt: DailyAttempt): DailyAttempt {
   return {
     ...attempt,
     result: attempt.result ? cloneAttemptResult(attempt.result) : null,
+    hints: (attempt.hints ?? []).map((hint) => ({
+      kind: hint.kind,
+      countryIds: [...hint.countryIds],
+      penalty: hint.penalty,
+      firstLetter: hint.firstLetter
+    })),
     guesses: attempt.guesses.map((guess) => ({
       ...guess,
       flagCheckpoint: guess.flagCheckpoint

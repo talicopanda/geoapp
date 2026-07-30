@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { fixtureAdjacency, fixtureCountries, gameDataVersion } from "@geoapp/game-data";
-import { createState, deserializeAttempt, serializeAttempt, submitGuess, utcDateKey, type DailyPuzzleState } from "@geoapp/game-engine";
+import type { RouteHintKind } from "@geoapp/contracts";
+import { createState, deserializeAttempt, serializeAttempt, submitGuess, submitRouteHint, utcDateKey, type DailyPuzzleState } from "@geoapp/game-engine";
 import { fetchTodayDailyPlayPacket } from "./src/api/dailyPuzzleClient";
 import { GuessList } from "./src/guesses/GuessList";
 import { useCheckpointFlow } from "./src/guesses/useCheckpointFlow";
+import { RouteHints } from "./src/hints/RouteHints";
 import { RouteMap } from "./src/map/RouteMap";
 import { AttemptResultSummary } from "./src/results/AttemptResultSummary";
 import { loadDailyAttempt, saveDailyAttempt } from "./src/storage/localProgress";
@@ -46,6 +48,7 @@ export default function App() {
             countries: fixtureCountries,
             adjacency: fixtureAdjacency,
             scoring: packet.scoring,
+            hints: packet.hints,
             attempt: savedAttempt,
             date: today
           })
@@ -124,6 +127,19 @@ export default function App() {
     setCountrySuggestionsOpen(false);
   }
 
+  async function handleRouteHint(kind: RouteHintKind) {
+    const nextState = submitRouteHint(loadedState, kind);
+    await saveDailyAttempt(today, serializeAttempt(nextState.attempt));
+    setState(nextState);
+    const latestHint = nextState.attempt.hints.length > loadedState.attempt.hints.length ? nextState.attempt.hints.at(-1) : null;
+    const hintedCountryId = latestHint?.countryIds[0] ?? null;
+    if (hintedCountryId) {
+      setFocusedCountryId(hintedCountryId);
+      setCameraTargetCountryId(hintedCountryId);
+      setCameraRevision((revision) => revision + 1);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!mapGestureActive}>
@@ -187,6 +203,7 @@ export default function App() {
               ) : null}
             </View>
           )}
+          {!locked ? <RouteHints state={loadedState} onUseHint={handleRouteHint} /> : null}
         </View>
 
         <View style={[styles.panel, styles.mapPanel]}>

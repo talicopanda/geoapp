@@ -11,6 +11,7 @@ import {
   serializeAttempt,
   shortestCompletedRouteLength,
   shortestRouteForPuzzle,
+  submitRouteHint,
   submitCapitalCheckpoint,
   submitFlagCheckpoint,
   submitGuess
@@ -156,6 +157,41 @@ describe("Daily Puzzle skeleton", () => {
     expect(restored?.guesses[0]?.countryId).toBe("germany");
   });
 
+  it("uses route hints once each in any order without consuming guesses", () => {
+    const initial = createFixtureState();
+    const shortestPathHint = submitRouteHint(initial, "shortest-path");
+    const outlineHint = submitRouteHint(shortestPathHint, "outline");
+    const repeat = submitRouteHint(outlineHint, "outline");
+
+    expect(shortestPathHint.attempt.hints[0]).toMatchObject({
+      kind: "shortest-path",
+      countryIds: ["germany"],
+      penalty: 10,
+      firstLetter: null
+    });
+    expect(outlineHint.attempt.hints[1]).toMatchObject({
+      kind: "outline",
+      countryIds: expect.arrayContaining(["germany", "spain"]),
+      penalty: 2,
+      firstLetter: null
+    });
+    expect(outlineHint.attempt.guesses).toHaveLength(0);
+    expect(repeat.attempt.hints).toHaveLength(2);
+    expect(repeat.attempt.message).toBe("Outline hint is already used.");
+  });
+
+  it("reveals a useful next country shape and first letter", () => {
+    const state = submitGuess(createFixtureState(), "Germany");
+    const hinted = submitRouteHint(state, "letter-shape");
+
+    expect(hinted.attempt.hints[0]).toEqual({
+      kind: "letter-shape",
+      countryIds: ["austria"],
+      penalty: 5,
+      firstLetter: "A"
+    });
+  });
+
   it("offers deterministic twenty-eight-option flag checkpoints for an active guess", () => {
     const state = submitGuess(createFixtureState(), "Germany");
     const options = flagCheckpointOptions(state, "germany");
@@ -229,6 +265,15 @@ describe("Daily Puzzle skeleton", () => {
     expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.breakdown.pathQuality.points : null).toBe(30);
     expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.breakdown.checkpointAccuracy.points : null).toBe(0);
     expect(shortestCompletedRouteLength(completed.attempt, completed.puzzle, completed.adjacency)).toBe(5);
+  });
+
+  it("applies route hint penalties to completed attempt scores", () => {
+    const hinted = submitRouteHint(createFixtureState(), "outline");
+    const completed = ["Germany", "Austria", "Hungary", "Romania", "Bulgaria"].reduce((state, guess) => submitGuess(state, guess), hinted);
+
+    expect(completed.attempt.status).toBe("completed");
+    expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.breakdown.hintPenalty.points : null).toBe(2);
+    expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.puzzleScore : null).toBe(68);
   });
 
   it("awards a perfect score for an optimal route with all available checkpoint stars and no hints", () => {

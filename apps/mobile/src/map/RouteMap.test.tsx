@@ -126,6 +126,7 @@ describe("RouteMap component", () => {
 
   it("keeps route feedback colors in the Geoapp palette", () => {
     expect(globeFeedbackColors.given.fill).toBe("#25d5f2");
+    expect(globeFeedbackColors.hinted.fill).toBe("#facc15");
     expect(globeFeedbackColors.backdrop.fill).toBe("#34364a");
     expect(globeFeedbackColors.optimal.fill).toBe("#a855f7");
     expect(globeFeedbackColors.viable.fill).toBe("#f2b84b");
