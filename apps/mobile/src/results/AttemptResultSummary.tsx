@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { CountryId } from "@geoapp/contracts";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
 
@@ -8,9 +9,8 @@ type AttemptResultSummaryProps = {
 
 export function AttemptResultSummary(props: AttemptResultSummaryProps) {
   const result = props.state.attempt.result;
+  const [selectedRouteCountryId, setSelectedRouteCountryId] = useState<CountryId | null>(null);
   if (!result) return null;
-
-  const routeFlags = result.shortestRoute.map((countryId) => flagEmojiForCountryId(props.state, countryId)).join(" \u2192 ");
 
   if (result.status === "failed") {
     return (
@@ -21,7 +21,12 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
           </View>
           <Text style={styles.noScore}>No score</Text>
         </View>
-        <Text style={styles.route}>{routeFlags}</Text>
+        <ShortestRouteFlags
+          state={props.state}
+          route={result.shortestRoute}
+          selectedCountryId={selectedRouteCountryId}
+          onSelectCountry={setSelectedRouteCountryId}
+        />
         <Text style={styles.meta}>
           Stars before failure: {result.breakdown.checkpointStarsEarned}/{result.breakdown.checkpointStarsAvailable} ★
         </Text>
@@ -49,7 +54,12 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
       <Text style={styles.meta}>
         Shortest route delta: {formatDelta(result.breakdown.shortestRouteDelta)} | Checkpoints: {result.breakdown.checkpointStarsEarned}/{result.breakdown.checkpointStarsAvailable}
       </Text>
-      <Text style={styles.route}>{routeFlags}</Text>
+      <ShortestRouteFlags
+        state={props.state}
+        route={result.shortestRoute}
+        selectedCountryId={selectedRouteCountryId}
+        onSelectCountry={setSelectedRouteCountryId}
+      />
     </View>
   );
 }
@@ -63,12 +73,49 @@ function ScorePill(props: { label: string; value: string }) {
   );
 }
 
+function ShortestRouteFlags(props: {
+  state: DailyPuzzleState;
+  route: CountryId[];
+  selectedCountryId: CountryId | null;
+  onSelectCountry: (countryId: CountryId | null) => void;
+}) {
+  const selectedCountry = props.selectedCountryId ? props.state.countries.find((country) => country.id === props.selectedCountryId) : null;
+
+  return (
+    <View style={styles.routeBlock}>
+      <View style={styles.route}>
+        {props.route.map((countryId, index) => (
+          <View key={countryId} style={styles.routeItem}>
+            {index > 0 ? <Text style={styles.routeArrow}>→</Text> : null}
+            <Pressable
+              accessibilityLabel={`Show ${countryName(props.state, countryId)} on shortest route`}
+              onPress={() => props.onSelectCountry(props.selectedCountryId === countryId ? null : countryId)}
+              style={({ pressed }) => [styles.routeFlagButton, props.selectedCountryId === countryId ? styles.routeFlagButtonSelected : null, pressed ? styles.routeFlagButtonPressed : null]}
+            >
+              <Text style={styles.routeFlag}>{flagEmojiForCountryId(props.state, countryId)}</Text>
+            </Pressable>
+          </View>
+        ))}
+      </View>
+      {selectedCountry ? (
+        <View style={styles.routeTooltip}>
+          <Text style={styles.routeTooltipText}>{selectedCountry.name}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function flagEmojiForCountryId(state: DailyPuzzleState, countryId: CountryId): string {
   const country = state.countries.find((item) => item.id === countryId);
   if (!country) return String.fromCodePoint(0x2691);
   const alpha2 = country.aliases.find((alias) => /^[A-Z]{2}$/.test(alias));
   if (!alpha2) return String.fromCodePoint(0x2691);
   return [...alpha2].map((letter) => String.fromCodePoint(127397 + letter.charCodeAt(0))).join("");
+}
+
+function countryName(state: DailyPuzzleState, countryId: CountryId): string {
+  return state.countries.find((country) => country.id === countryId)?.name ?? countryId;
 }
 
 function formatDelta(delta: number): string {
@@ -146,11 +193,58 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800"
   },
-  route: {
+  routeBlock: {
     marginTop: 10,
-    color: "#ddd6fe",
+    alignItems: "flex-start"
+  },
+  route: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 4
+  },
+  routeItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4
+  },
+  routeArrow: {
+    color: "#8f95b2",
     fontSize: 13,
-    fontWeight: "800",
-    lineHeight: 19
+    fontWeight: "900"
+  },
+  routeFlagButton: {
+    minHeight: 30,
+    minWidth: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    backgroundColor: "#19162d",
+    borderWidth: 1,
+    borderColor: "transparent"
+  },
+  routeFlagButtonSelected: {
+    borderColor: "#a855f7",
+    backgroundColor: "#27213f"
+  },
+  routeFlagButtonPressed: {
+    backgroundColor: "#211638"
+  },
+  routeFlag: {
+    color: "#ddd6fe",
+    fontSize: 18,
+    lineHeight: 22
+  },
+  routeTooltip: {
+    marginTop: 10,
+    borderRadius: 8,
+    backgroundColor: "#27213f",
+    paddingHorizontal: 10,
+    paddingVertical: 7
+  },
+  routeTooltipText: {
+    color: "#f4fffb",
+    fontSize: 13,
+    fontWeight: "900"
   }
 });
