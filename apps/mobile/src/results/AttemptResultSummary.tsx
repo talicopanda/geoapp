@@ -11,7 +11,6 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
   const result = props.state.attempt.result;
   const [selectedRouteCountryId, setSelectedRouteCountryId] = useState<CountryId | null>(null);
   if (!result) return null;
-  const selectedRouteCountryName = countryNameForId(props.state, selectedRouteCountryId);
 
   if (result.status === "failed") {
     return (
@@ -31,7 +30,6 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
         <Text style={styles.meta}>
           Stars before failure: {result.breakdown.checkpointStarsEarned}/{result.breakdown.checkpointStarsAvailable} ★
         </Text>
-        {selectedRouteCountryName ? <Text style={styles.selectedRouteCountryName}>{selectedRouteCountryName}</Text> : null}
       </View>
     );
   }
@@ -62,7 +60,6 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
         selectedCountryId={selectedRouteCountryId}
         onSelectCountry={setSelectedRouteCountryId}
       />
-      {selectedRouteCountryName ? <Text style={styles.selectedRouteCountryName}>{selectedRouteCountryName}</Text> : null}
     </View>
   );
 }
@@ -95,6 +92,7 @@ function ShortestRouteFlags(props: {
             >
               <Text style={styles.routeFlag}>{flagEmojiForCountryId(props.state, countryId)}</Text>
             </Pressable>
+            {props.selectedCountryId === countryId ? <Text style={styles.routeCountryName}>{countryNameForId(props.state, countryId)}</Text> : null}
           </View>
         ))}
       </View>
@@ -232,11 +230,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 22
   },
-  selectedRouteCountryName: {
-    marginTop: 8,
-    alignSelf: "flex-end",
+  routeCountryName: {
     color: "#ddd6fe",
     fontSize: 13,
-    fontWeight: "900"
+    fontWeight: "900",
+    maxWidth: 150
   }
 });
