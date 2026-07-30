@@ -70,6 +70,15 @@ export type HintConfig = {
   shortestPathPenalty: number;
 };
 
+export type RouteHintKind = "outline" | "letter-shape" | "shortest-path";
+
+export type RouteHintUse = {
+  kind: RouteHintKind;
+  countryIds: CountryId[];
+  penalty: number;
+  firstLetter: string | null;
+};
+
 export type DailyPlayPacket = {
   puzzle: DailyPuzzle;
   requiredDataVersion: DataVersion;
@@ -152,6 +161,7 @@ export type DailyAttempt = {
   date: string;
   status: AttemptStatus;
   guesses: RouteGuess[];
+  hints: RouteHintUse[];
   message: string;
   result: DailyAttemptResult | null;
 };

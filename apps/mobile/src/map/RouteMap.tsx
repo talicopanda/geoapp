@@ -223,6 +223,11 @@ export const globeFeedbackColors = {
     stroke: "#b5f4ff",
     border: "#e0faff"
   },
+  hinted: {
+    fill: "#facc15",
+    stroke: "#fff4a3",
+    border: "#fff8c7"
+  },
   review: {
     fill: "#ddd6fe",
     stroke: "#f5e8ff",
@@ -261,6 +266,7 @@ export function routeMapGestureIsTap(gesture: { dx: number; dy: number }): boole
 export function routeMapTooltipMeta(country: RouteGlobeCountry): string | null {
   if (country.feedback === "backdrop") return null;
   if (country.feedback === "given") return country.givenRole;
+  if (country.feedback === "hinted") return "hint";
   return `${country.feedback} · ${country.active ? "active" : "inactive"}`;
 }
 

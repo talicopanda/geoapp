@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { countryGeometries, fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
-import { createState, submitGuess } from "@geoapp/game-engine";
+import { createState, submitGuess, submitRouteHint } from "@geoapp/game-engine";
 import { buildRouteMapCountries } from "./routeMapModel";
 
 function fixtureState() {
@@ -96,6 +96,18 @@ describe("route map model", () => {
         countryId: "bra",
         pathData: expect.stringContaining("M")
       })
+    });
+  });
+
+  it("draws hinted countries without making them guesses", () => {
+    const state = submitRouteHint(fixtureState(), "letter-shape");
+    const countries = buildRouteMapCountries({ state, geometries: countryGeometries });
+    const germany = countries.find((country) => country.country.id === "germany");
+
+    expect(state.attempt.guesses).toHaveLength(0);
+    expect(germany).toMatchObject({
+      feedback: "hinted",
+      accessibilityLabel: "Germany, hinted route country"
     });
   });
 

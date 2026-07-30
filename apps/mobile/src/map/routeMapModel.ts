@@ -1,7 +1,7 @@
 import type { Country, CountryGeometry, CountryId, RouteFeedback } from "@geoapp/contracts";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
 
-export type RouteMapFeedback = RouteFeedback | "given" | "review" | "backdrop";
+export type RouteMapFeedback = RouteFeedback | "given" | "hinted" | "review" | "backdrop";
 
 export type RouteMapCountry = {
   country: Country;
@@ -25,6 +25,7 @@ export function buildRouteMapCountries(options: {
   const finished = options.state.attempt.status !== "in-progress";
   const visibleIds = new Set<CountryId>([options.state.puzzle.startCountryId, options.state.puzzle.destinationCountryId]);
   options.state.attempt.guesses.forEach((guess) => visibleIds.add(guess.countryId));
+  options.state.attempt.hints.forEach((hint) => hint.countryIds.forEach((countryId) => visibleIds.add(countryId)));
   if (options.state.attempt.result?.status === "failed") {
     options.state.attempt.result.shortestRoute.forEach((countryId) => visibleIds.add(countryId));
   }
@@ -39,7 +40,7 @@ export function buildRouteMapCountries(options: {
       if (!geometry) return null;
 
       const guess = guessById.get(countryId);
-      const feedback = visible ? guess?.routeFeedback ?? (options.state.attempt.result?.status === "failed" && options.state.attempt.result.shortestRoute.includes(countryId) ? "review" : "given") : "backdrop";
+      const feedback = visible ? feedbackForVisibleCountry(countryId, guess?.routeFeedback, options.state) : "backdrop";
       const givenRole = givenRoleFor(countryId, options.state);
       const active = guess?.active ?? true;
       const renderedGivenRole = visible ? givenRole : null;
@@ -65,9 +66,17 @@ function givenRoleFor(countryId: CountryId, state: DailyPuzzleState): RouteMapCo
   return null;
 }
 
+function feedbackForVisibleCountry(countryId: CountryId, routeFeedback: RouteFeedback | undefined, state: DailyPuzzleState): RouteMapFeedback {
+  if (routeFeedback) return routeFeedback;
+  if (state.attempt.result?.status === "failed" && state.attempt.result.shortestRoute.includes(countryId)) return "review";
+  if (countryId === state.puzzle.startCountryId || countryId === state.puzzle.destinationCountryId) return "given";
+  if (state.attempt.hints.some((hint) => hint.countryIds.includes(countryId))) return "hinted";
+  return "given";
+}
+
 function accessibilityLabel(countryName: string, feedback: RouteMapFeedback, givenRole: RouteMapCountry["givenRole"], active: boolean, tiny: boolean): string {
-  const status = feedback === "given" ? `${givenRole ?? "visible"} country` : feedback === "review" ? "revealed shortest route country" : feedback === "backdrop" ? "world map backdrop country" : `${feedback} route guess`;
-  const activity = feedback === "given" || feedback === "review" || feedback === "backdrop" ? "" : active ? ", active" : ", inactive";
+  const status = feedback === "given" ? `${givenRole ?? "visible"} country` : feedback === "hinted" ? "hinted route country" : feedback === "review" ? "revealed shortest route country" : feedback === "backdrop" ? "world map backdrop country" : `${feedback} route guess`;
+  const activity = feedback === "given" || feedback === "hinted" || feedback === "review" || feedback === "backdrop" ? "" : active ? ", active" : ", inactive";
   const affordance = tiny ? ", tiny country marker" : "";
   return `${countryName}, ${status}${activity}${affordance}`;
 }
