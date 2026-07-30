@@ -28,7 +28,7 @@ export function buildRouteGlobeCountries(options: Parameters<typeof buildRouteMa
       coordinate: midpointCoordinate(geometryCoordinates) ?? coordinateFromStarterGeometry(country),
       fitCoordinates: geometryCoordinates,
       markerRadius: country.tiny ? 0.028 : 0.052,
-      cameraEligible: country.feedback === "given" || country.feedback !== "stranded"
+      cameraEligible: country.feedback !== "backdrop" && (country.feedback === "given" || country.feedback !== "stranded")
     };
   });
 }

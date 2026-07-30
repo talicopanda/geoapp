@@ -11,6 +11,7 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
   const result = props.state.attempt.result;
   const [selectedRouteCountryId, setSelectedRouteCountryId] = useState<CountryId | null>(null);
   if (!result) return null;
+  const selectedRouteCountryName = countryNameForId(props.state, selectedRouteCountryId);
 
   if (result.status === "failed") {
     return (
@@ -30,6 +31,7 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
         <Text style={styles.meta}>
           Stars before failure: {result.breakdown.checkpointStarsEarned}/{result.breakdown.checkpointStarsAvailable} ★
         </Text>
+        {selectedRouteCountryName ? <Text style={styles.selectedRouteCountryName}>{selectedRouteCountryName}</Text> : null}
       </View>
     );
   }
@@ -60,6 +62,7 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
         selectedCountryId={selectedRouteCountryId}
         onSelectCountry={setSelectedRouteCountryId}
       />
+      {selectedRouteCountryName ? <Text style={styles.selectedRouteCountryName}>{selectedRouteCountryName}</Text> : null}
     </View>
   );
 }
@@ -79,8 +82,6 @@ function ShortestRouteFlags(props: {
   selectedCountryId: CountryId | null;
   onSelectCountry: (countryId: CountryId | null) => void;
 }) {
-  const selectedCountry = props.selectedCountryId ? props.state.countries.find((country) => country.id === props.selectedCountryId) : null;
-
   return (
     <View style={styles.routeBlock}>
       <View style={styles.route}>
@@ -88,7 +89,7 @@ function ShortestRouteFlags(props: {
           <View key={countryId} style={styles.routeItem}>
             {index > 0 ? <Text style={styles.routeArrow}>→</Text> : null}
             <Pressable
-              accessibilityLabel={`Show ${countryName(props.state, countryId)} on shortest route`}
+              accessibilityLabel={`Show ${countryNameForId(props.state, countryId) ?? countryId} on shortest route`}
               onPress={() => props.onSelectCountry(props.selectedCountryId === countryId ? null : countryId)}
               style={({ pressed }) => [styles.routeFlagButton, props.selectedCountryId === countryId ? styles.routeFlagButtonSelected : null, pressed ? styles.routeFlagButtonPressed : null]}
             >
@@ -97,11 +98,6 @@ function ShortestRouteFlags(props: {
           </View>
         ))}
       </View>
-      {selectedCountry ? (
-        <View style={styles.routeTooltip}>
-          <Text style={styles.routeTooltipText}>{selectedCountry.name}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -114,7 +110,8 @@ function flagEmojiForCountryId(state: DailyPuzzleState, countryId: CountryId): s
   return [...alpha2].map((letter) => String.fromCodePoint(127397 + letter.charCodeAt(0))).join("");
 }
 
-function countryName(state: DailyPuzzleState, countryId: CountryId): string {
+function countryNameForId(state: DailyPuzzleState, countryId: CountryId | null): string | null {
+  if (!countryId) return null;
   return state.countries.find((country) => country.id === countryId)?.name ?? countryId;
 }
 
@@ -235,15 +232,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 22
   },
-  routeTooltip: {
-    marginTop: 10,
-    borderRadius: 8,
-    backgroundColor: "#27213f",
-    paddingHorizontal: 10,
-    paddingVertical: 7
-  },
-  routeTooltipText: {
-    color: "#f4fffb",
+  selectedRouteCountryName: {
+    marginTop: 8,
+    alignSelf: "flex-end",
+    color: "#ddd6fe",
     fontSize: 13,
     fontWeight: "900"
   }

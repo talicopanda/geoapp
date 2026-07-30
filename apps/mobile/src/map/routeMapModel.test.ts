@@ -112,4 +112,25 @@ describe("route map model", () => {
       accessibilityLabel: "Bulgaria, revealed shortest route country"
     });
   });
+
+  it("reveals the greyed world map behind highlighted guesses after route completion", () => {
+    const state = ["Germany", "Austria", "Hungary", "Romania", "Bulgaria"].reduce((current, guess) => submitGuess(current, guess), fixtureState());
+    const countries = buildRouteMapCountries({ state, geometries: countryGeometries });
+    const germany = countries.find((country) => country.country.id === "germany");
+    const brazil = countries.find((country) => country.country.id === "bra");
+
+    expect(state.attempt.status).toBe("completed");
+    expect(countries).toHaveLength(fixtureCountries.length);
+    expect(germany).toMatchObject({
+      feedback: "optimal",
+      active: true,
+      accessibilityLabel: "Germany, optimal route guess, active"
+    });
+    expect(brazil).toMatchObject({
+      feedback: "backdrop",
+      active: false,
+      focused: false,
+      accessibilityLabel: "Brazil, world map backdrop country"
+    });
+  });
 });

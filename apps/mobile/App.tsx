@@ -243,7 +243,7 @@ export default function App() {
             cameraRevision={cameraRevision}
             zoom={mapZoom}
             onFocusCountry={handleFocusCountry}
-            onZoomIn={() => setMapZoom((currentZoom) => Math.min(2.5, Math.round((currentZoom + 0.25) * 100) / 100))}
+            onZoomIn={() => setMapZoom((currentZoom) => Math.min(5, Math.round((currentZoom + 0.25) * 100) / 100))}
             onZoomOut={() => setMapZoom((currentZoom) => Math.max(0.5, Math.round((currentZoom - 0.25) * 100) / 100))}
             onResetMap={handleResetMap}
             onGlobeGestureStart={() => setMapGestureActive(true)}
