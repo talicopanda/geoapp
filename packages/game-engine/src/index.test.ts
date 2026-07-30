@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
-import { capitalCheckpointOptions, createState, deserializeAttempt, flagCheckpointOptions, guessLimitFor, routeGuessStars, serializeAttempt, submitCapitalCheckpoint, submitFlagCheckpoint, submitGuess } from "./index";
+import {
+  attemptCheckpointStars,
+  capitalCheckpointOptions,
+  createState,
+  deserializeAttempt,
+  flagCheckpointOptions,
+  guessLimitFor,
+  routeGuessStars,
+  serializeAttempt,
+  shortestCompletedRouteLength,
+  shortestRouteForPuzzle,
+  submitCapitalCheckpoint,
+  submitFlagCheckpoint,
+  submitGuess
+} from "./index";
 
 function createFixtureState() {
   return createState({
@@ -39,6 +53,7 @@ describe("Daily Puzzle skeleton", () => {
       flagCheckpoint: null,
       capitalCheckpoint: null
     });
+    expect(state.attempt.result).toBeNull();
   });
 
   it("marks inactive guesses and retroactively activates them when they connect to the start network", () => {
@@ -158,7 +173,8 @@ describe("Daily Puzzle skeleton", () => {
     expect(correct.attempt.guesses[0].flagCheckpoint).toEqual({
       selectedCountryId: "germany",
       answerCountryId: "germany",
-      correct: true
+      correct: true,
+      scored: true
     });
     expect(routeGuessStars(correct.attempt.guesses[0])).toBe(2);
     expect(repeat.attempt.guesses[0].flagCheckpoint?.selectedCountryId).toBe("germany");
@@ -176,7 +192,8 @@ describe("Daily Puzzle skeleton", () => {
     expect(scored.attempt.guesses.find((guess) => guess.countryId === "romania")?.capitalCheckpoint).toEqual({
       selectedCapital: "Bucharest",
       answerCapital: "Bucharest",
-      correct: true
+      correct: true,
+      scored: true
     });
   });
 
@@ -185,5 +202,80 @@ describe("Daily Puzzle skeleton", () => {
 
     expect(capitalCheckpointOptions(state, "buch")).toContain("Bucharest");
     expect(capitalCheckpointOptions(state, "xyz")).toEqual([]);
+  });
+
+  it("reveals the shortest route for the puzzle", () => {
+    expect(shortestRouteForPuzzle(fixtureDailyPuzzle, fixtureAdjacency)).toEqual(["france", "germany", "austria", "hungary", "romania", "bulgaria", "turkey"]);
+  });
+
+  it("scores completed attempts with a percentage and breakdown", () => {
+    const completed = guessMany(["Germany", "Austria", "Hungary", "Romania", "Bulgaria"]);
+
+    expect(completed.attempt.status).toBe("completed");
+    expect(completed.attempt.result).toMatchObject({
+      status: "completed",
+      puzzleScore: 70,
+      shortestRoute: ["france", "germany", "austria", "hungary", "romania", "bulgaria", "turkey"],
+      breakdown: {
+        shortestRouteDelta: 0,
+        shortestCompletedRouteLength: 5,
+        shortestRouteLength: 5,
+        totalGuesses: 5,
+        checkpointStarsEarned: 0,
+        checkpointStarsAvailable: 8
+      }
+    });
+    expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.breakdown.routeEfficiency.points : null).toBe(30);
+    expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.breakdown.pathQuality.points : null).toBe(30);
+    expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.breakdown.checkpointAccuracy.points : null).toBe(0);
+    expect(shortestCompletedRouteLength(completed.attempt, completed.puzzle, completed.adjacency)).toBe(5);
+  });
+
+  it("awards a perfect score for an optimal route with all available checkpoint stars and no hints", () => {
+    let state = createFixtureState();
+    for (const guess of ["Germany", "Austria", "Hungary", "Romania"]) {
+      state = submitGuess(state, guess);
+      const country = state.attempt.guesses.at(-1);
+      if (!country) throw new Error("Expected route guess");
+      state = submitFlagCheckpoint(state, country.countryId, country.countryId);
+      state = submitCapitalCheckpoint(state, country.countryId, fixtureCountries.find((item) => item.id === country.countryId)?.capital ?? "");
+    }
+
+    const completed = submitGuess(state, "Bulgaria");
+
+    expect(completed.attempt.status).toBe("completed");
+    expect(attemptCheckpointStars(completed.attempt)).toEqual({ earned: 8, available: 8 });
+    expect(completed.attempt.result?.status === "completed" ? completed.attempt.result.puzzleScore : null).toBe(100);
+  });
+
+  it("summarizes failed attempts without awarding a puzzle score", () => {
+    const failed = guessMany(["Spain", "Portugal", "Poland", "Ukraine", "Georgia", "Greece", "Romania"]);
+
+    expect(failed.attempt.status).toBe("failed");
+    expect(failed.attempt.result).toEqual({
+      status: "failed",
+      puzzleScore: null,
+      shortestRoute: ["france", "germany", "austria", "hungary", "romania", "bulgaria", "turkey"],
+      breakdown: {
+        checkpointStarsEarned: 0,
+        checkpointStarsAvailable: 4,
+        shortestRouteLength: 5,
+        totalGuesses: 7
+      }
+    });
+  });
+
+  it("stores review checkpoints after lock without changing the official score or stars", () => {
+    const completed = guessMany(["Germany", "Austria", "Hungary", "Romania", "Bulgaria"]);
+    const reviewed = submitFlagCheckpoint(completed, "germany", "germany");
+
+    expect(reviewed.attempt.guesses[0].flagCheckpoint).toEqual({
+      selectedCountryId: "germany",
+      answerCountryId: "germany",
+      correct: true,
+      scored: false
+    });
+    expect(routeGuessStars(reviewed.attempt.guesses[0])).toBe(1);
+    expect(reviewed.attempt.result).toEqual(completed.attempt.result);
   });
 });

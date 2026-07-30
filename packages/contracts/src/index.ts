@@ -98,13 +98,54 @@ export type FlagCheckpointAttempt = {
   selectedCountryId: CountryId;
   answerCountryId: CountryId;
   correct: boolean;
+  scored: boolean;
 };
 
 export type CapitalCheckpointAttempt = {
   selectedCapital: string;
   answerCapital: string;
   correct: boolean;
+  scored: boolean;
 };
+
+export type ScoreComponent = {
+  label: string;
+  points: number;
+  maxPoints: number;
+  percent: number;
+};
+
+export type ScoreBreakdown = {
+  routeEfficiency: ScoreComponent;
+  pathQuality: ScoreComponent;
+  checkpointAccuracy: ScoreComponent;
+  hintPenalty: {
+    label: string;
+    points: number;
+  };
+  shortestRouteDelta: number;
+  shortestCompletedRouteLength: number | null;
+  shortestRouteLength: number;
+  totalGuesses: number;
+  checkpointStarsEarned: number;
+  checkpointStarsAvailable: number;
+};
+
+export type CompletedAttemptResult = {
+  status: "completed";
+  puzzleScore: number;
+  breakdown: ScoreBreakdown;
+  shortestRoute: CountryId[];
+};
+
+export type FailedAttemptResult = {
+  status: "failed";
+  puzzleScore: null;
+  breakdown: Pick<ScoreBreakdown, "checkpointStarsEarned" | "checkpointStarsAvailable" | "shortestRouteLength" | "totalGuesses">;
+  shortestRoute: CountryId[];
+};
+
+export type DailyAttemptResult = CompletedAttemptResult | FailedAttemptResult;
 
 export type DailyAttempt = {
   puzzleId: string;
@@ -112,4 +153,5 @@ export type DailyAttempt = {
   status: AttemptStatus;
   guesses: RouteGuess[];
   message: string;
+  result: DailyAttemptResult | null;
 };

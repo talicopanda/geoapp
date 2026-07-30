@@ -4,6 +4,7 @@ import { fixtureAdjacency, fixtureCountries, gameDataVersion } from "@geoapp/gam
 import { capitalCheckpointOptions, createState, deserializeAttempt, flagCheckpointOptions, routeGuessStars, serializeAttempt, submitCapitalCheckpoint, submitFlagCheckpoint, submitGuess, utcDateKey, type DailyPuzzleState } from "@geoapp/game-engine";
 import { fetchTodayDailyPlayPacket } from "./src/api/dailyPuzzleClient";
 import { RouteMap } from "./src/map/RouteMap";
+import { AttemptResultSummary } from "./src/results/AttemptResultSummary";
 import { loadDailyAttempt, saveDailyAttempt } from "./src/storage/localProgress";
 
 type ActiveCheckpoint = {
@@ -50,7 +51,8 @@ export default function App() {
         if (
           packet.requiredDataVersion.countries !== gameDataVersion.countries ||
           packet.requiredDataVersion.adjacency !== gameDataVersion.adjacency ||
-          packet.requiredDataVersion.assets !== gameDataVersion.assets
+          packet.requiredDataVersion.assets !== gameDataVersion.assets ||
+          packet.requiredDataVersion.scoring !== gameDataVersion.scoring
         ) {
           setLoadStatus("Update Geoapp to load today's Daily Puzzle.");
           return;
@@ -62,6 +64,7 @@ export default function App() {
             puzzle: packet.puzzle,
             countries: fixtureCountries,
             adjacency: fixtureAdjacency,
+            scoring: packet.scoring,
             attempt: savedAttempt,
             date: today
           })
@@ -173,7 +176,7 @@ export default function App() {
         <View style={[styles.panel, styles.headerPanel]}>
           <View style={styles.headerRow}>
             <Text style={styles.title}>Daily Route</Text>
-            <Text style={styles.status}>{loadedState.attempt.status.replace("-", " ")}</Text>
+            <Text style={styles.status}>{headerStatusLabel(loadedState)}</Text>
           </View>
 
           <View style={styles.routeRow}>
@@ -182,50 +185,54 @@ export default function App() {
             <GivenCountry label="Destination" name={countryName(loadedState.puzzle.destinationCountryId)} />
           </View>
 
-          <View style={styles.countrySelect}>
-            <Text style={styles.label}>Country Select</Text>
-            <View style={styles.guessInputRow}>
-              <TextInput
-                value={guess}
-                onChangeText={(nextGuess) => {
-                  setGuess(nextGuess);
-                  setCountrySuggestionsOpen(nextGuess.trim().length > 0);
-                }}
-                onFocus={() => {
-                  if (normalizedGuess.length > 0) setCountrySuggestionsOpen(true);
-                }}
-                placeholder="Type a country"
-                placeholderTextColor="#8f95b2"
-                autoCapitalize="words"
-                editable={!locked}
-                style={styles.input}
-              />
-              <Pressable disabled={locked || !guessedCountry} onPress={() => guessedCountry && handleGuess(guessedCountry.name)} style={({ pressed }) => [styles.guessButton, locked || !guessedCountry ? styles.guessButtonDisabled : null, pressed ? styles.guessButtonPressed : null]}>
-                <Text style={styles.guessButtonText}>
-                  Guess ({usedGuesses}/{loadedState.puzzle.guessLimit})
-                </Text>
-              </Pressable>
-            </View>
-
-            {countrySuggestionsOpen && normalizedGuess.length > 0 && !locked ? (
-              <View style={styles.suggestionsOverlay}>
-                <ScrollView keyboardShouldPersistTaps="handled">
-                  {countryOptions.map((country) => (
-                    <Pressable
-                      key={country.id}
-                      onPress={() => {
-                        setGuess(country.name);
-                        setCountrySuggestionsOpen(false);
-                      }}
-                      style={styles.suggestion}
-                    >
-                      <Text style={styles.suggestionText}>{country.name}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
+          {locked ? (
+            <AttemptResultSummary state={loadedState} />
+          ) : (
+            <View style={styles.countrySelect}>
+              <Text style={styles.label}>Country Select</Text>
+              <View style={styles.guessInputRow}>
+                <TextInput
+                  value={guess}
+                  onChangeText={(nextGuess) => {
+                    setGuess(nextGuess);
+                    setCountrySuggestionsOpen(nextGuess.trim().length > 0);
+                  }}
+                  onFocus={() => {
+                    if (normalizedGuess.length > 0) setCountrySuggestionsOpen(true);
+                  }}
+                  placeholder="Type a country"
+                  placeholderTextColor="#8f95b2"
+                  autoCapitalize="words"
+                  editable={!locked}
+                  style={styles.input}
+                />
+                <Pressable disabled={locked || !guessedCountry} onPress={() => guessedCountry && handleGuess(guessedCountry.name)} style={({ pressed }) => [styles.guessButton, locked || !guessedCountry ? styles.guessButtonDisabled : null, pressed ? styles.guessButtonPressed : null]}>
+                  <Text style={styles.guessButtonText}>
+                    Guess ({usedGuesses}/{loadedState.puzzle.guessLimit})
+                  </Text>
+                </Pressable>
               </View>
-            ) : null}
-          </View>
+
+              {countrySuggestionsOpen && normalizedGuess.length > 0 && !locked ? (
+                <View style={styles.suggestionsOverlay}>
+                  <ScrollView keyboardShouldPersistTaps="handled">
+                    {countryOptions.map((country) => (
+                      <Pressable
+                        key={country.id}
+                        onPress={() => {
+                          setGuess(country.name);
+                          setCountrySuggestionsOpen(false);
+                        }}
+                        style={styles.suggestion}
+                      >
+                        <Text style={styles.suggestionText}>{country.name}</Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </View>
+              ) : null}
+            </View>
+          )}
         </View>
 
         <View style={[styles.panel, styles.mapPanel]}>
@@ -263,7 +270,6 @@ export default function App() {
                     <Text numberOfLines={1} ellipsizeMode="tail" style={styles.guessName}>{item.countryName}</Text>
                     {!item.active ? <Text style={styles.inactiveLabel}>Inactive</Text> : null}
                   </View>
-                  <Text style={styles.starRating}>{"★".repeat(stars)}{"☆".repeat(3 - stars)}</Text>
                   {item.active ? (
                     <View style={styles.checkpointControls}>
                       <Pressable disabled={Boolean(item.flagCheckpoint)} onPress={() => openCheckpoint(item.countryId, "flag")} style={[styles.checkpointButton, item.flagCheckpoint ? styles.checkpointButtonDone : null]}>
@@ -274,6 +280,7 @@ export default function App() {
                       </Pressable>
                     </View>
                   ) : null}
+                  <Text style={styles.starRating}>{"★".repeat(stars)}{"☆".repeat(3 - stars)}</Text>
                 </Pressable>
                 {checkpointOpen ? (
                   <CheckpointPanel
@@ -370,6 +377,13 @@ function flagEmoji(country: { aliases: string[]; flagAssetKey: string }): string
   const alpha2 = country.aliases.find((alias) => /^[A-Z]{2}$/.test(alias));
   if (!alpha2) return String.fromCodePoint(0x2691);
   return [...alpha2].map((letter) => String.fromCodePoint(127397 + letter.charCodeAt(0))).join("");
+}
+
+function headerStatusLabel(state: DailyPuzzleState): string {
+  const result = state.attempt.result;
+  if (result?.status === "completed") return `Score ${result.puzzleScore}`;
+  if (result?.status === "failed") return "Review Mode";
+  return state.attempt.status.replace("-", " ");
 }
 
 function GivenCountry(props: { label: string; name: string }) {
@@ -587,10 +601,12 @@ const styles = StyleSheet.create({
     fontWeight: "700"
   },
   starRating: {
+    minWidth: 44,
     color: "#c084fc",
     fontSize: 13,
     fontWeight: "900",
-    flexShrink: 0
+    flexShrink: 0,
+    textAlign: "right"
   },
   checkpointControls: {
     flexDirection: "row",
