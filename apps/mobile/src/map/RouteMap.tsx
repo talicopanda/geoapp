@@ -169,11 +169,14 @@ export function RouteMap(props: RouteMapProps) {
           {projectedCountries.map((country) => {
             const sourceCountry = countries.find((candidate) => candidate.country.id === country.countryId);
             const colors = globeFeedbackColors[sourceCountry?.feedback ?? "given"];
-            const opacity = sourceCountry?.active === false ? 0.58 : 1;
+            const isBackdrop = sourceCountry?.feedback === "backdrop";
+            const opacity = isBackdrop ? 0.18 : sourceCountry?.active === false ? 0.58 : 1;
+            const borderOpacity = isBackdrop ? 0.16 : Math.max(opacity, 0.72);
+            const borderWidth = isBackdrop ? 0.45 : 1.1;
             return (
               <Group key={country.countryId}>
                 <Path path={country.pathData} color={country.focused ? colors.stroke : colors.fill} opacity={opacity} />
-                <Path path={country.pathData} color={colors.border} style="stroke" strokeWidth={1.1} opacity={Math.max(opacity, 0.72)} />
+                <Path path={country.pathData} color={colors.border} style="stroke" strokeWidth={borderWidth} opacity={borderOpacity} />
               </Group>
             );
           })}
@@ -219,9 +222,9 @@ export const globeFeedbackColors = {
     border: "#ffffff"
   },
   backdrop: {
-    fill: "#303144",
-    stroke: "#4b4d63",
-    border: "#56586d"
+    fill: "#34364a",
+    stroke: "#45475d",
+    border: "#63657a"
   },
   optimal: {
     fill: "#a855f7",

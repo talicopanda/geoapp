@@ -91,8 +91,8 @@ function ShortestRouteFlags(props: {
               style={({ pressed }) => [styles.routeFlagButton, props.selectedCountryId === countryId ? styles.routeFlagButtonSelected : null, pressed ? styles.routeFlagButtonPressed : null]}
             >
               <Text style={styles.routeFlag}>{flagEmojiForCountryId(props.state, countryId)}</Text>
+              {props.selectedCountryId === countryId ? <Text style={styles.routeCountryName}>{countryNameForId(props.state, countryId)}</Text> : null}
             </Pressable>
-            {props.selectedCountryId === countryId ? <Text style={styles.routeCountryName}>{countryNameForId(props.state, countryId)}</Text> : null}
           </View>
         ))}
       </View>
@@ -211,16 +211,20 @@ const styles = StyleSheet.create({
   routeFlagButton: {
     minHeight: 30,
     minWidth: 34,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
     borderRadius: 8,
     backgroundColor: "#19162d",
     borderWidth: 1,
-    borderColor: "transparent"
+    borderColor: "transparent",
+    paddingHorizontal: 7
   },
   routeFlagButtonSelected: {
     borderColor: "#a855f7",
-    backgroundColor: "#27213f"
+    backgroundColor: "#27213f",
+    paddingRight: 10
   },
   routeFlagButtonPressed: {
     backgroundColor: "#211638"
