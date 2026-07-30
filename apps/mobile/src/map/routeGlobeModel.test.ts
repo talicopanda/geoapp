@@ -73,6 +73,22 @@ describe("route globe model", () => {
     expect(countries.some((country) => country.country.id === "bra")).toBe(true);
   });
 
+  it("keeps completed world-map backdrop countries out of camera fitting", () => {
+    const state = ["Germany", "Austria", "Hungary", "Romania", "Bulgaria"].reduce((current, guess) => submitGuess(current, guess), fixtureState());
+    const countries = buildRouteGlobeCountries({ state, geometries: countryGeometries });
+    const brazil = countries.find((country) => country.country.id === "bra");
+    const germany = countries.find((country) => country.country.id === "germany");
+
+    expect(brazil).toMatchObject({
+      feedback: "backdrop",
+      cameraEligible: false
+    });
+    expect(germany).toMatchObject({
+      feedback: "optimal",
+      cameraEligible: true
+    });
+  });
+
   it("projects country coordinates onto a unit sphere", () => {
     const vector = coordinateToVector({ latitude: 0, longitude: 0 });
 

@@ -4,7 +4,7 @@ import { Canvas, Circle, Group, Path } from "@shopify/react-native-skia";
 import type { CountryId } from "@geoapp/contracts";
 import { countryGeometries } from "@geoapp/game-data";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
-import { buildRouteGlobeCameraFit, buildRouteGlobeCountries } from "./routeGlobeModel";
+import { buildRouteGlobeCameraFit, buildRouteGlobeCountries, type RouteGlobeCountry } from "./routeGlobeModel";
 import { normalizeGlobeRotation, pickProjectedCountry, projectCoordinateLine, projectRouteCountries, rotationFromCameraFit, type GlobeRotation } from "./routeGlobeProjection";
 
 type RouteMapProps = {
@@ -22,6 +22,7 @@ type RouteMapProps = {
 };
 
 const dragSensitivity = 0.32;
+const tapGestureThreshold = 8;
 const defaultSurfaceSize = {
   width: 320,
   height: 380
@@ -30,6 +31,7 @@ const defaultSurfaceSize = {
 export function RouteMap(props: RouteMapProps) {
   const [surfaceSize, setSurfaceSize] = useState(defaultSurfaceSize);
   const [rotation, setRotation] = useState<GlobeRotation>({ latitude: 0, longitude: 0 });
+  const [showBackdrop, setShowBackdrop] = useState(true);
   const rotationRef = useRef(rotation);
   const dragStartRef = useRef({ x: 0, y: 0, rotation });
   const gestureActiveRef = useRef(false);
@@ -60,18 +62,20 @@ export function RouteMap(props: RouteMapProps) {
   );
   const effectiveZoom = routeFitZoom(cameraFit) * props.zoom;
   const focusedCountry = countries.find((country) => country.country.id === props.focusedCountryId) ?? null;
+  const focusedCountryTooltipMeta = focusedCountry ? routeMapTooltipMeta(focusedCountry) : null;
   const hiddenGuessCount = props.state.attempt.guesses.filter((guess) => !countries.some((country) => country.country.id === guess.countryId)).length;
+  const renderCountries = useMemo(() => routeMapRenderCountries(countries, { showBackdrop }), [countries, showBackdrop]);
   const projectedCountries = useMemo(
     () =>
       projectRouteCountries({
-        countries,
+        countries: renderCountries,
         rotation,
         viewport: {
           ...surfaceSize,
           zoom: effectiveZoom
         }
       }),
-    [countries, effectiveZoom, rotation, surfaceSize]
+    [effectiveZoom, renderCountries, rotation, surfaceSize]
   );
   const graticulePaths = useMemo(
     () =>
@@ -104,6 +108,7 @@ export function RouteMap(props: RouteMapProps) {
   function endGlobeGesture() {
     if (!gestureActiveRef.current) return;
     gestureActiveRef.current = false;
+    setShowBackdrop(true);
     callbacksRef.current.onGlobeGestureEnd?.();
   }
 
@@ -126,6 +131,8 @@ export function RouteMap(props: RouteMapProps) {
           };
         },
         onPanResponderMove: (_event, gesture) => {
+          if (routeMapGestureIsTap(gesture)) return;
+          setShowBackdrop(false);
           applyRotation(normalizeGlobeRotation({
             longitude: normalizeLongitude(dragStartRef.current.rotation.longitude - gesture.dx * dragSensitivity),
             latitude: dragStartRef.current.rotation.latitude + gesture.dy * dragSensitivity
@@ -133,7 +140,7 @@ export function RouteMap(props: RouteMapProps) {
         },
         onPanResponderRelease: (event, gesture) => {
           endGlobeGesture();
-          if (Math.hypot(gesture.dx, gesture.dy) <= 8) {
+          if (routeMapGestureIsTap(gesture)) {
             const countryId = pickProjectedCountry({
               x: event.nativeEvent.locationX,
               y: event.nativeEvent.locationY,
@@ -169,11 +176,14 @@ export function RouteMap(props: RouteMapProps) {
           {projectedCountries.map((country) => {
             const sourceCountry = countries.find((candidate) => candidate.country.id === country.countryId);
             const colors = globeFeedbackColors[sourceCountry?.feedback ?? "given"];
-            const opacity = sourceCountry?.active === false ? 0.58 : 1;
+            const isBackdrop = sourceCountry?.feedback === "backdrop";
+            const opacity = isBackdrop ? 0.18 : sourceCountry?.active === false ? 0.58 : 1;
+            const borderOpacity = isBackdrop ? 0.16 : Math.max(opacity, 0.72);
+            const borderWidth = isBackdrop ? 0.45 : 1.1;
             return (
               <Group key={country.countryId}>
                 <Path path={country.pathData} color={country.focused ? colors.stroke : colors.fill} opacity={opacity} />
-                <Path path={country.pathData} color={colors.border} style="stroke" strokeWidth={1.1} opacity={Math.max(opacity, 0.72)} />
+                <Path path={country.pathData} color={colors.border} style="stroke" strokeWidth={borderWidth} opacity={borderOpacity} />
               </Group>
             );
           })}
@@ -195,7 +205,7 @@ export function RouteMap(props: RouteMapProps) {
       {focusedCountry ? (
         <View pointerEvents="none" style={styles.tooltip}>
           <Text style={styles.tooltipName}>{focusedCountry.country.name}</Text>
-          <Text style={styles.tooltipMeta}>{focusedCountry.feedback === "given" ? focusedCountry.givenRole : `${focusedCountry.feedback} · ${focusedCountry.active ? "active" : "inactive"}`}</Text>
+          {focusedCountryTooltipMeta ? <Text style={styles.tooltipMeta}>{focusedCountryTooltipMeta}</Text> : null}
         </View>
       ) : null}
       {hiddenGuessCount > 0 ? (
@@ -218,6 +228,11 @@ export const globeFeedbackColors = {
     stroke: "#f5e8ff",
     border: "#ffffff"
   },
+  backdrop: {
+    fill: "#34364a",
+    stroke: "#45475d",
+    border: "#63657a"
+  },
   optimal: {
     fill: "#a855f7",
     stroke: "#ddd6fe",
@@ -234,6 +249,20 @@ export const globeFeedbackColors = {
     border: "#ffd1db"
   }
 } as const;
+
+export function routeMapRenderCountries(countries: RouteGlobeCountry[], options: { showBackdrop: boolean }): RouteGlobeCountry[] {
+  return options.showBackdrop ? countries : countries.filter((country) => country.feedback !== "backdrop");
+}
+
+export function routeMapGestureIsTap(gesture: { dx: number; dy: number }): boolean {
+  return Math.hypot(gesture.dx, gesture.dy) <= tapGestureThreshold;
+}
+
+export function routeMapTooltipMeta(country: RouteGlobeCountry): string | null {
+  if (country.feedback === "backdrop") return null;
+  if (country.feedback === "given") return country.givenRole;
+  return `${country.feedback} · ${country.active ? "active" : "inactive"}`;
+}
 
 function buildGraticulePaths(options: { rotation: GlobeRotation; viewport: { width: number; height: number; zoom: number } }): string[] {
   const latitudeLines = [-60, -30, 0, 30, 60].map((latitude) =>

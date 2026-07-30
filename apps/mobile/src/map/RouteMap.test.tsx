@@ -1,8 +1,9 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
+import { countryGeometries, fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
 import { createState, submitGuess } from "@geoapp/game-engine";
-import { globeFeedbackColors, routeFitZoom, RouteMap } from "./RouteMap";
+import { globeFeedbackColors, routeFitZoom, routeMapGestureIsTap, routeMapRenderCountries, routeMapTooltipMeta, RouteMap } from "./RouteMap";
+import { buildRouteGlobeCountries } from "./routeGlobeModel";
 
 vi.mock("react", async () => {
   const actual = await vi.importActual<typeof import("react")>("react");
@@ -125,6 +126,7 @@ describe("RouteMap component", () => {
 
   it("keeps route feedback colors in the Geoapp palette", () => {
     expect(globeFeedbackColors.given.fill).toBe("#25d5f2");
+    expect(globeFeedbackColors.backdrop.fill).toBe("#34364a");
     expect(globeFeedbackColors.optimal.fill).toBe("#a855f7");
     expect(globeFeedbackColors.viable.fill).toBe("#f2b84b");
     expect(globeFeedbackColors.stranded.fill).toBe("#ef4565");
@@ -135,6 +137,35 @@ describe("RouteMap component", () => {
     expect(routeFitZoom({ mode: "visible-route-fit", angularSpan: 0.1 })).toBe(2.15);
     expect(routeFitZoom({ mode: "endpoint-fit", angularSpan: 1.2 })).toBeCloseTo(1.25, 1);
     expect(routeFitZoom({ mode: "inspection-fit", angularSpan: 0 })).toBe(1.8);
+  });
+
+  it("omits full-map backdrop countries from the drag render pass", () => {
+    const state = ["Germany", "Austria", "Hungary", "Romania", "Bulgaria"].reduce((current, guess) => submitGuess(current, guess), fixtureState());
+    const countries = buildRouteGlobeCountries({ state, geometries: countryGeometries });
+    const idleCountries = routeMapRenderCountries(countries, { showBackdrop: true });
+    const dragCountries = routeMapRenderCountries(countries, { showBackdrop: false });
+
+    expect(idleCountries.some((country) => country.feedback === "backdrop")).toBe(true);
+    expect(dragCountries.some((country) => country.feedback === "backdrop")).toBe(false);
+    expect(dragCountries.some((country) => country.country.id === "germany")).toBe(true);
+  });
+
+  it("distinguishes backdrop-preserving taps from backdrop-suspending drags", () => {
+    expect(routeMapGestureIsTap({ dx: 0, dy: 0 })).toBe(true);
+    expect(routeMapGestureIsTap({ dx: 4, dy: 4 })).toBe(true);
+    expect(routeMapGestureIsTap({ dx: 9, dy: 0 })).toBe(false);
+  });
+
+  it("shows backdrop country tooltips without status metadata", () => {
+    const state = ["Germany", "Austria", "Hungary", "Romania", "Bulgaria"].reduce((current, guess) => submitGuess(current, guess), fixtureState());
+    const countries = buildRouteGlobeCountries({ state, geometries: countryGeometries });
+    const brazil = countries.find((country) => country.country.id === "bra");
+    const germany = countries.find((country) => country.country.id === "germany");
+
+    expect(brazil?.feedback).toBe("backdrop");
+    expect(germany?.feedback).toBe("optimal");
+    expect(brazil ? routeMapTooltipMeta(brazil) : "missing").toBeNull();
+    expect(germany ? routeMapTooltipMeta(germany) : "missing").toBe("optimal · active");
   });
 });
 

@@ -1,4 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { CountryId } from "@geoapp/contracts";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
 import { flagEmojiForCountryId } from "../countries/flagEmoji";
 
@@ -8,9 +10,8 @@ type AttemptResultSummaryProps = {
 
 export function AttemptResultSummary(props: AttemptResultSummaryProps) {
   const result = props.state.attempt.result;
+  const [selectedRouteCountryId, setSelectedRouteCountryId] = useState<CountryId | null>(null);
   if (!result) return null;
-
-  const routeFlags = result.shortestRoute.map((countryId) => flagEmojiForCountryId(props.state, countryId)).join(" \u2192 ");
 
   if (result.status === "failed") {
     return (
@@ -21,7 +22,12 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
           </View>
           <Text style={styles.noScore}>No score</Text>
         </View>
-        <Text style={styles.route}>{routeFlags}</Text>
+        <ShortestRouteFlags
+          state={props.state}
+          route={result.shortestRoute}
+          selectedCountryId={selectedRouteCountryId}
+          onSelectCountry={setSelectedRouteCountryId}
+        />
         <Text style={styles.meta}>
           Stars before failure: {result.breakdown.checkpointStarsEarned}/{result.breakdown.checkpointStarsAvailable} ★
         </Text>
@@ -49,7 +55,12 @@ export function AttemptResultSummary(props: AttemptResultSummaryProps) {
       <Text style={styles.meta}>
         Shortest route delta: {formatDelta(result.breakdown.shortestRouteDelta)} | Checkpoints: {result.breakdown.checkpointStarsEarned}/{result.breakdown.checkpointStarsAvailable}
       </Text>
-      <Text style={styles.route}>{routeFlags}</Text>
+      <ShortestRouteFlags
+        state={props.state}
+        route={result.shortestRoute}
+        selectedCountryId={selectedRouteCountryId}
+        onSelectCountry={setSelectedRouteCountryId}
+      />
     </View>
   );
 }
@@ -61,6 +72,38 @@ function ScorePill(props: { label: string; value: string }) {
       <Text style={styles.scorePillValue}>{props.value}</Text>
     </View>
   );
+}
+
+function ShortestRouteFlags(props: {
+  state: DailyPuzzleState;
+  route: CountryId[];
+  selectedCountryId: CountryId | null;
+  onSelectCountry: (countryId: CountryId | null) => void;
+}) {
+  return (
+    <View style={styles.routeBlock}>
+      <View style={styles.route}>
+        {props.route.map((countryId, index) => (
+          <View key={countryId} style={styles.routeItem}>
+            {index > 0 ? <Text style={styles.routeArrow}>→</Text> : null}
+            <Pressable
+              accessibilityLabel={`Show ${countryNameForId(props.state, countryId) ?? countryId} on shortest route`}
+              onPress={() => props.onSelectCountry(props.selectedCountryId === countryId ? null : countryId)}
+              style={({ pressed }) => [styles.routeFlagButton, props.selectedCountryId === countryId ? styles.routeFlagButtonSelected : null, pressed ? styles.routeFlagButtonPressed : null]}
+            >
+              <Text style={styles.routeFlag}>{flagEmojiForCountryId(props.state, countryId)}</Text>
+              {props.selectedCountryId === countryId ? <Text style={styles.routeCountryName}>{countryNameForId(props.state, countryId)}</Text> : null}
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function countryNameForId(state: DailyPuzzleState, countryId: CountryId | null): string | null {
+  if (!countryId) return null;
+  return state.countries.find((country) => country.id === countryId)?.name ?? countryId;
 }
 
 function formatDelta(delta: number): string {
@@ -138,11 +181,56 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800"
   },
-  route: {
+  routeBlock: {
     marginTop: 10,
+    alignItems: "flex-start"
+  },
+  route: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 4
+  },
+  routeItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4
+  },
+  routeArrow: {
+    color: "#8f95b2",
+    fontSize: 13,
+    fontWeight: "900"
+  },
+  routeFlagButton: {
+    minHeight: 30,
+    minWidth: 34,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 8,
+    backgroundColor: "#19162d",
+    borderWidth: 1,
+    borderColor: "transparent",
+    paddingHorizontal: 7
+  },
+  routeFlagButtonSelected: {
+    borderColor: "#a855f7",
+    backgroundColor: "#27213f",
+    paddingRight: 10
+  },
+  routeFlagButtonPressed: {
+    backgroundColor: "#211638"
+  },
+  routeFlag: {
+    color: "#ddd6fe",
+    fontSize: 18,
+    lineHeight: 22
+  },
+  routeCountryName: {
     color: "#ddd6fe",
     fontSize: 13,
-    fontWeight: "800",
-    lineHeight: 19
+    fontWeight: "900",
+    maxWidth: 150
   }
 });

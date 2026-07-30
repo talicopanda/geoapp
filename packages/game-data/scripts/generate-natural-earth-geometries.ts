@@ -22,7 +22,9 @@ type NaturalEarthCollection = {
 };
 
 const naturalEarthUrl = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson";
-const simplificationTolerance = 0.55;
+const naturalEarthScale = "1:10m";
+const simplificationTolerance = 0.22;
+const coordinatePrecision = 1;
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const outputPath = resolve(scriptDir, "../src/generated/countryGeometries.ts");
 
@@ -168,7 +170,10 @@ function renderGeneratedFile(geometries: ReturnType<typeof countryGeometry>[]): 
 export const countryGeometrySource = {
   name: "Natural Earth Admin 0 Countries",
   url: "${naturalEarthUrl}",
-  precision: "1:10m Natural Earth Admin 0 countries converted from lon/lat GeoJSON and simplified for mobile rendering",
+  scale: "${naturalEarthScale}",
+  simplificationTolerance: ${simplificationTolerance},
+  coordinatePrecision: ${coordinatePrecision},
+  precision: "${naturalEarthScale} Natural Earth Admin 0 countries converted from lon/lat GeoJSON and simplified with Douglas-Peucker tolerance ${simplificationTolerance} for mobile rendering",
   license: "Public domain",
   boundaryPolicy: "Natural Earth draws de facto boundaries by default"
 } as const;
@@ -198,7 +203,8 @@ function normalizeName(value: string): string {
 }
 
 function round(value: number): number {
-  return Math.round(value * 10) / 10;
+  const factor = 10 ** coordinatePrecision;
+  return Math.round(value * factor) / factor;
 }
 
 await main();
