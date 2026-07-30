@@ -51,8 +51,22 @@ describe("curated game data", () => {
 
   it("bundles Natural Earth geometry for every supported country", () => {
     expect(countryGeometrySource.name).toBe("Natural Earth Admin 0 Countries");
+    expect(countryGeometrySource.scale).toBe("1:10m");
+    expect(countryGeometrySource.simplificationTolerance).toBe(0.22);
+    expect(countryGeometrySource.coordinatePrecision).toBe(1);
     expect(countryGeometries).toHaveLength(countries.length);
     expect(new Set(countryGeometries.map((geometry) => geometry.countryId))).toEqual(new Set(countries.map((country) => country.id)));
+  });
+
+  it("keeps generated country geometries detailed enough for gameplay zoom levels", () => {
+    const pathCommandCounts = countryGeometries.map((geometry) => (geometry.pathData.match(/[ML]/g) ?? []).length);
+    const totalPathCommands = pathCommandCounts.reduce((sum, count) => sum + count, 0);
+    const countByCountry = new Map(countryGeometries.map((geometry, index) => [geometry.countryId, pathCommandCounts[index]]));
+
+    expect(totalPathCommands).toBeGreaterThan(30000);
+    expect(countByCountry.get("ita")).toBeGreaterThan(150);
+    expect(countByCountry.get("portugal")).toBeGreaterThan(80);
+    expect(countByCountry.get("turkey")).toBeGreaterThan(120);
   });
 
   it("serves scheduled puzzle metadata with a computed route length and guess limit", () => {
