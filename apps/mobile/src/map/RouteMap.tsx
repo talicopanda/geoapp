@@ -213,6 +213,11 @@ export const globeFeedbackColors = {
     stroke: "#b5f4ff",
     border: "#e0faff"
   },
+  review: {
+    fill: "#ddd6fe",
+    stroke: "#f5e8ff",
+    border: "#ffffff"
+  },
   optimal: {
     fill: "#a855f7",
     stroke: "#ddd6fe",

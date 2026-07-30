@@ -1,9 +1,10 @@
-import type { AdjacencyList, Country, CountryId, DailyAttempt, DailyPuzzle, RouteFeedback, RouteGuess } from "@geoapp/contracts";
+import type { AdjacencyList, Country, CountryId, DailyAttempt, DailyAttemptResult, DailyPuzzle, RouteFeedback, RouteGuess, ScoreBreakdown, ScoringConfig } from "@geoapp/contracts";
 
 export type DailyPuzzleState = {
   puzzle: DailyPuzzle;
   countries: Country[];
   adjacency: AdjacencyList;
+  scoring: ScoringConfig;
   attempt: DailyAttempt;
 };
 
@@ -11,12 +12,22 @@ export type CreateStateOptions = {
   puzzle: DailyPuzzle;
   countries: Country[];
   adjacency: AdjacencyList;
+  scoring?: ScoringConfig;
   attempt?: DailyAttempt | null;
   date?: string;
 };
 
+const defaultScoringConfig: ScoringConfig = {
+  perfectScore: 100,
+  routeEfficiencyWeight: 30,
+  pathQualityWeight: 30,
+  checkpointAccuracyWeight: 30,
+  hintPenaltyWeight: 10
+};
+
 export function createState(options: CreateStateOptions): DailyPuzzleState {
   const puzzle = withComputedGuessLimit(options.puzzle);
+  const scoring = options.scoring ?? defaultScoringConfig;
   const attempt = options.attempt
     ? cloneAttempt(options.attempt)
     : createAttempt({
@@ -24,11 +35,15 @@ export function createState(options: CreateStateOptions): DailyPuzzleState {
         date: options.date
       });
   recomputeRouteState(attempt, puzzle, options.adjacency);
+  if (attempt.status !== "in-progress" && !attempt.result) {
+    attempt.result = createAttemptResult(attempt, puzzle, options.adjacency, scoring);
+  }
 
   return {
     puzzle,
     countries: options.countries,
     adjacency: options.adjacency,
+    scoring,
     attempt
   };
 }
@@ -39,7 +54,8 @@ export function createAttempt(options: { puzzle: DailyPuzzle; date?: string }): 
     date: options.date ?? utcDateKey(),
     status: "in-progress",
     guesses: [],
-    message: "Build a land-connected network from start to destination."
+    message: "Build a land-connected network from start to destination.",
+    result: null
   };
 }
 
@@ -104,17 +120,19 @@ export function submitGuess(state: DailyPuzzleState, rawGuess: string): DailyPuz
   const used = budgetConsumingGuesses(attempt).length;
 
   if (isDestinationConnected(attempt, puzzle, state.adjacency)) {
+    attempt.status = "completed";
+    attempt.result = createAttemptResult(attempt, puzzle, state.adjacency, currentState.scoring);
     return withAttempt(currentState, {
       ...attempt,
-      status: "completed",
       message: "Route complete. Today's official attempt is locked."
     });
   }
 
   if (used >= puzzle.guessLimit) {
+    attempt.status = "failed";
+    attempt.result = createAttemptResult(attempt, puzzle, state.adjacency, currentState.scoring);
     return withAttempt(currentState, {
       ...attempt,
-      status: "failed",
       message: "Guess limit reached. Today's official attempt is locked."
     });
   }
@@ -140,7 +158,29 @@ export function visibleCountries(state: DailyPuzzleState): Country[] {
 }
 
 export function routeGuessStars(guess: RouteGuess): number {
-  return [guess.routeStar, guess.flagCheckpoint?.correct, guess.capitalCheckpoint?.correct].filter(Boolean).length;
+  return [guess.routeStar, guess.flagCheckpoint?.correct && guess.flagCheckpoint.scored, guess.capitalCheckpoint?.correct && guess.capitalCheckpoint.scored].filter(Boolean).length;
+}
+
+export function attemptCheckpointStars(attempt: DailyAttempt): { earned: number; available: number } {
+  const finalBudgetGuess = attempt.status === "in-progress" ? null : attempt.guesses.filter((guess) => guess.consumesGuess).at(-1)?.countryId ?? null;
+  const activeGuesses = attempt.guesses.filter((guess) => guess.active && guess.countryId !== finalBudgetGuess);
+  const earned = activeGuesses.reduce((total, guess) => {
+    return total + (guess.flagCheckpoint?.correct && guess.flagCheckpoint.scored ? 1 : 0) + (guess.capitalCheckpoint?.correct && guess.capitalCheckpoint.scored ? 1 : 0);
+  }, 0);
+
+  return {
+    earned,
+    available: activeGuesses.length * 2
+  };
+}
+
+export function shortestRouteForPuzzle(puzzle: DailyPuzzle, adjacency: AdjacencyList): CountryId[] {
+  return shortestPath(puzzle.startCountryId, puzzle.destinationCountryId, adjacency) ?? [puzzle.startCountryId, puzzle.destinationCountryId];
+}
+
+export function shortestCompletedRouteLength(attempt: DailyAttempt, puzzle: DailyPuzzle, adjacency: AdjacencyList): number | null {
+  const route = shortestCompletedRoute(attempt, puzzle, adjacency);
+  return route ? route.length - 2 : null;
 }
 
 export function flagCheckpointOptions(state: DailyPuzzleState, countryId: CountryId): Country[] {
@@ -180,7 +220,8 @@ export function submitFlagCheckpoint(state: DailyPuzzleState, countryId: Country
   guess.flagCheckpoint = {
     selectedCountryId,
     answerCountryId: countryId,
-    correct: selectedCountryId === countryId
+    correct: selectedCountryId === countryId,
+    scored: attempt.status === "in-progress"
   };
 
   return withAttempt(state, {
@@ -204,7 +245,8 @@ export function submitCapitalCheckpoint(state: DailyPuzzleState, countryId: Coun
   guess.capitalCheckpoint = {
     selectedCapital,
     answerCapital: answerCountry.capital,
-    correct: normalize(selectedCapital) === normalize(answerCountry.capital)
+    correct: normalize(selectedCapital) === normalize(answerCountry.capital),
+    scored: attempt.status === "in-progress"
   };
 
   return withAttempt(state, {
@@ -292,6 +334,123 @@ function isDestinationConnected(attempt: DailyAttempt, puzzle: DailyPuzzle, adja
     neighborsOf(adjacency, puzzle.startCountryId).includes(puzzle.destinationCountryId) ||
     attempt.guesses.some((guess) => guess.active && neighborsOf(adjacency, guess.countryId).includes(puzzle.destinationCountryId))
   );
+}
+
+function createAttemptResult(attempt: DailyAttempt, puzzle: DailyPuzzle, adjacency: AdjacencyList, scoring: ScoringConfig): DailyAttemptResult {
+  const shortestRoute = shortestRouteForPuzzle(puzzle, adjacency);
+  const checkpointStars = attemptCheckpointStars(attempt);
+
+  if (attempt.status === "failed") {
+    return {
+      status: "failed",
+      puzzleScore: null,
+      shortestRoute,
+      breakdown: {
+        checkpointStarsEarned: checkpointStars.earned,
+        checkpointStarsAvailable: checkpointStars.available,
+        shortestRouteLength: puzzle.shortestRouteLength,
+        totalGuesses: budgetConsumingGuesses(attempt).length
+      }
+    };
+  }
+
+  const breakdown = createScoreBreakdown(attempt, puzzle, adjacency, scoring, checkpointStars);
+  return {
+    status: "completed",
+    puzzleScore: Math.max(
+      0,
+      Math.min(
+        scoring.perfectScore,
+        Math.round(breakdown.routeEfficiency.points + breakdown.pathQuality.points + breakdown.checkpointAccuracy.points - breakdown.hintPenalty.points + scoring.hintPenaltyWeight)
+      )
+    ),
+    shortestRoute,
+    breakdown
+  };
+}
+
+function createScoreBreakdown(
+  attempt: DailyAttempt,
+  puzzle: DailyPuzzle,
+  adjacency: AdjacencyList,
+  scoring: ScoringConfig,
+  checkpointStars: { earned: number; available: number }
+): ScoreBreakdown {
+  const totalGuesses = budgetConsumingGuesses(attempt).length;
+  const shortestCompletedLength = shortestCompletedRouteLength(attempt, puzzle, adjacency);
+  const routeEfficiencyPercent = totalGuesses === 0 ? 0 : boundedPercent(puzzle.shortestRouteLength / totalGuesses);
+  const pathQualityPercent = shortestCompletedLength === null ? 0 : boundedPercent(puzzle.shortestRouteLength / shortestCompletedLength);
+  const checkpointAccuracyPercent = checkpointStars.available === 0 ? 100 : boundedPercent(checkpointStars.earned / checkpointStars.available);
+  const hintPenaltyPoints = 0;
+
+  return {
+    routeEfficiency: scoreComponent("Route Efficiency", routeEfficiencyPercent, scoring.routeEfficiencyWeight),
+    pathQuality: scoreComponent("Path Quality", pathQualityPercent, scoring.pathQualityWeight),
+    checkpointAccuracy: scoreComponent("Checkpoint Accuracy", checkpointAccuracyPercent, scoring.checkpointAccuracyWeight),
+    hintPenalty: {
+      label: "Hint Penalty",
+      points: hintPenaltyPoints
+    },
+    shortestRouteDelta: shortestCompletedLength === null ? 0 : shortestCompletedLength - puzzle.shortestRouteLength,
+    shortestCompletedRouteLength: shortestCompletedLength,
+    shortestRouteLength: puzzle.shortestRouteLength,
+    totalGuesses,
+    checkpointStarsEarned: checkpointStars.earned,
+    checkpointStarsAvailable: checkpointStars.available
+  };
+}
+
+function scoreComponent(label: string, percent: number, maxPoints: number): ScoreBreakdown["routeEfficiency"] {
+  return {
+    label,
+    percent,
+    maxPoints,
+    points: Math.round((percent / 100) * maxPoints)
+  };
+}
+
+function boundedPercent(ratio: number): number {
+  return Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+}
+
+function shortestCompletedRoute(attempt: DailyAttempt, puzzle: DailyPuzzle, adjacency: AdjacencyList): CountryId[] | null {
+  const allowed = new Set<CountryId>([puzzle.startCountryId, puzzle.destinationCountryId, ...attempt.guesses.filter((guess) => guess.active).map((guess) => guess.countryId)]);
+  return shortestPath(puzzle.startCountryId, puzzle.destinationCountryId, adjacency, allowed);
+}
+
+function shortestPath(startCountryId: CountryId, destinationCountryId: CountryId, adjacency: AdjacencyList, allowedCountryIds?: Set<CountryId>): CountryId[] | null {
+  const queue: CountryId[] = [startCountryId];
+  const previous = new Map<CountryId, CountryId | null>([[startCountryId, null]]);
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current) continue;
+
+    if (current === destinationCountryId) {
+      return rebuildPath(destinationCountryId, previous);
+    }
+
+    for (const neighbor of neighborsOf(adjacency, current)) {
+      if (allowedCountryIds && !allowedCountryIds.has(neighbor)) continue;
+      if (previous.has(neighbor)) continue;
+      previous.set(neighbor, current);
+      queue.push(neighbor);
+    }
+  }
+
+  return null;
+}
+
+function rebuildPath(destinationCountryId: CountryId, previous: Map<CountryId, CountryId | null>): CountryId[] {
+  const path: CountryId[] = [];
+  let current: CountryId | null = destinationCountryId;
+
+  while (current) {
+    path.unshift(current);
+    current = previous.get(current) ?? null;
+  }
+
+  return path;
 }
 
 function neighborsOf(adjacency: AdjacencyList, countryId: CountryId): CountryId[] {
@@ -395,11 +554,52 @@ function shortestEdgeDistances(sources: CountryId[], adjacency: AdjacencyList): 
 function cloneAttempt(attempt: DailyAttempt): DailyAttempt {
   return {
     ...attempt,
+    result: attempt.result ? cloneAttemptResult(attempt.result) : null,
     guesses: attempt.guesses.map((guess) => ({
       ...guess,
-      flagCheckpoint: guess.flagCheckpoint ? { ...guess.flagCheckpoint } : null,
-      capitalCheckpoint: guess.capitalCheckpoint ? { ...guess.capitalCheckpoint } : null
+      flagCheckpoint: guess.flagCheckpoint
+        ? {
+            selectedCountryId: guess.flagCheckpoint.selectedCountryId,
+            answerCountryId: guess.flagCheckpoint.answerCountryId,
+            correct: guess.flagCheckpoint.correct,
+            scored: guess.flagCheckpoint.scored ?? true
+          }
+        : null,
+      capitalCheckpoint: guess.capitalCheckpoint
+        ? {
+            selectedCapital: guess.capitalCheckpoint.selectedCapital,
+            answerCapital: guess.capitalCheckpoint.answerCapital,
+            correct: guess.capitalCheckpoint.correct,
+            scored: guess.capitalCheckpoint.scored ?? true
+          }
+        : null
     }))
+  };
+}
+
+function cloneAttemptResult(result: DailyAttemptResult): DailyAttemptResult {
+  if (result.status === "failed") {
+    return {
+      status: "failed",
+      puzzleScore: null,
+      shortestRoute: [...result.shortestRoute],
+      breakdown: {
+        ...result.breakdown
+      }
+    };
+  }
+
+  return {
+    status: "completed",
+    puzzleScore: result.puzzleScore,
+    shortestRoute: [...result.shortestRoute],
+    breakdown: {
+      ...result.breakdown,
+      routeEfficiency: { ...result.breakdown.routeEfficiency },
+      pathQuality: { ...result.breakdown.pathQuality },
+      checkpointAccuracy: { ...result.breakdown.checkpointAccuracy },
+      hintPenalty: { ...result.breakdown.hintPenalty }
+    }
   };
 }
 

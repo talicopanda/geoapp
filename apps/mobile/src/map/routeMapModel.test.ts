@@ -98,4 +98,18 @@ describe("route map model", () => {
       })
     });
   });
+
+  it("reveals shortest route countries after a failed attempt enters review mode", () => {
+    const state = ["Spain", "Portugal", "Poland", "Ukraine", "Georgia", "Greece", "Romania"].reduce((current, guess) => submitGuess(current, guess), fixtureState());
+    const countries = buildRouteMapCountries({ state, geometries: countryGeometries });
+    const bulgaria = countries.find((country) => country.country.id === "bulgaria");
+
+    expect(state.attempt.status).toBe("failed");
+    expect(countries.map((country) => country.country.id)).toEqual(expect.arrayContaining(["france", "germany", "austria", "hungary", "romania", "bulgaria", "turkey"]));
+    expect(bulgaria).toMatchObject({
+      feedback: "review",
+      active: true,
+      accessibilityLabel: "Bulgaria, revealed shortest route country"
+    });
+  });
 });
