@@ -8,8 +8,11 @@ import { GuessList } from "./src/guesses/GuessList";
 import { useCheckpointFlow } from "./src/guesses/useCheckpointFlow";
 import { RouteHints } from "./src/hints/RouteHints";
 import { RouteMap } from "./src/map/RouteMap";
+import { DailyReminderOptIn } from "./src/notifications/DailyReminderOptIn";
 import { AttemptResultSummary } from "./src/results/AttemptResultSummary";
 import { clearAllDailyAttempts, loadDailyAttempt, saveDailyAttempt } from "./src/storage/localProgress";
+
+const mobileAppVersion = "0.1.0";
 
 export default function App() {
   const today = useMemo(() => utcDateKey(), []);
@@ -186,6 +189,8 @@ export default function App() {
             <Text style={styles.arrow}>to</Text>
             <GivenCountry label="Destination" name={countryName(loadedState.puzzle.destinationCountryId)} />
           </View>
+
+          <DailyReminderOptIn appVersion={mobileAppVersion} gameDataVersion={gameDataVersion} />
 
           {locked ? (
             <AttemptResultSummary state={loadedState} />

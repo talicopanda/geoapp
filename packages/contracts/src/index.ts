@@ -87,6 +87,112 @@ export type DailyPlayPacket = {
   publishedAt: string;
 };
 
+export type PushNotificationPlatform = "ios" | "android";
+
+export type PushTokenType = "expo";
+
+export type DailyReminderSettings = {
+  enabled: boolean;
+  utcHour: number;
+  utcMinute: number;
+};
+
+export type DevicePushRegistrationRequest = {
+  token: string;
+  tokenType: PushTokenType;
+  platform: PushNotificationPlatform;
+  appVersion: string;
+  gameDataVersion: DataVersion;
+  reminders: DailyReminderSettings;
+};
+
+export type DevicePushRegistrationResponse = {
+  deviceId: string;
+  status: "registered" | "updated";
+  registeredAt: string;
+};
+
+export const devicePushRegistrationEndpoint = "/api/push/device-registrations";
+
+export function parseDevicePushRegistrationRequest(value: unknown): DevicePushRegistrationRequest {
+  const record = requireRecord(value, "registration");
+  const token = requireString(record.token, "token");
+  const tokenType = requireEnum(record.tokenType, ["expo"], "tokenType");
+  const platform = requireEnum(record.platform, ["ios", "android"], "platform");
+  const appVersion = requireString(record.appVersion, "appVersion");
+  const gameDataVersion = parseDataVersion(record.gameDataVersion);
+  const reminders = parseDailyReminderSettings(record.reminders);
+
+  if (token.trim().length === 0) throw new Error("token is required.");
+  if (appVersion.trim().length === 0) throw new Error("appVersion is required.");
+
+  return {
+    token,
+    tokenType,
+    platform,
+    appVersion,
+    gameDataVersion,
+    reminders
+  };
+}
+
+function parseDataVersion(value: unknown): DataVersion {
+  const record = requireRecord(value, "gameDataVersion");
+  return {
+    countries: requireString(record.countries, "gameDataVersion.countries"),
+    adjacency: requireString(record.adjacency, "gameDataVersion.adjacency"),
+    assets: requireString(record.assets, "gameDataVersion.assets"),
+    scoring: requireString(record.scoring, "gameDataVersion.scoring")
+  };
+}
+
+function parseDailyReminderSettings(value: unknown): DailyReminderSettings {
+  const record = requireRecord(value, "reminders");
+  const enabled = requireBoolean(record.enabled, "reminders.enabled");
+  const utcHour = requireIntegerInRange(record.utcHour, 0, 23, "reminders.utcHour");
+  const utcMinute = requireIntegerInRange(record.utcMinute, 0, 59, "reminders.utcMinute");
+  return {
+    enabled,
+    utcHour,
+    utcMinute
+  };
+}
+
+function requireRecord(value: unknown, field: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${field} must be an object.`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function requireString(value: unknown, field: string): string {
+  if (typeof value !== "string") {
+    throw new Error(`${field} must be a string.`);
+  }
+  return value;
+}
+
+function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new Error(`${field} must be a boolean.`);
+  }
+  return value;
+}
+
+function requireEnum<const T extends string>(value: unknown, allowed: readonly T[], field: string): T {
+  if (typeof value !== "string" || !allowed.includes(value as T)) {
+    throw new Error(`${field} is invalid.`);
+  }
+  return value as T;
+}
+
+function requireIntegerInRange(value: unknown, min: number, max: number, field: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${field} must be an integer from ${min} to ${max}.`);
+  }
+  return value;
+}
+
 export type AttemptStatus = "in-progress" | "completed" | "failed";
 
 export type RouteFeedback = "optimal" | "viable" | "stranded";

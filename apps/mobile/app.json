@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "scheme": "geoapp",
     "platforms": ["ios"],
+    "plugins": ["expo-notifications"],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.talicopanda.geoapp"
