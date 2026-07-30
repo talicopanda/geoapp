@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { Canvas, Circle, Group, Path } from "@shopify/react-native-skia";
 import type { CountryId } from "@geoapp/contracts";
-import { countryBackdropGeometries, countryGeometries } from "@geoapp/game-data";
+import { countryGeometries } from "@geoapp/game-data";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
-import { buildRouteGlobeCameraFit, buildRouteGlobeCountries } from "./routeGlobeModel";
+import { buildRouteGlobeCameraFit, buildRouteGlobeCountries, type RouteGlobeCountry } from "./routeGlobeModel";
 import { normalizeGlobeRotation, pickProjectedCountry, projectCoordinateLine, projectRouteCountries, rotationFromCameraFit, type GlobeRotation } from "./routeGlobeProjection";
 
 type RouteMapProps = {
@@ -30,6 +30,7 @@ const defaultSurfaceSize = {
 export function RouteMap(props: RouteMapProps) {
   const [surfaceSize, setSurfaceSize] = useState(defaultSurfaceSize);
   const [rotation, setRotation] = useState<GlobeRotation>({ latitude: 0, longitude: 0 });
+  const [showBackdrop, setShowBackdrop] = useState(true);
   const rotationRef = useRef(rotation);
   const dragStartRef = useRef({ x: 0, y: 0, rotation });
   const gestureActiveRef = useRef(false);
@@ -45,7 +46,6 @@ export function RouteMap(props: RouteMapProps) {
       buildRouteGlobeCountries({
         state: props.state,
         geometries: countryGeometries,
-        backdropGeometries: countryBackdropGeometries,
         focusedCountryId: props.focusedCountryId
       }),
     [props.focusedCountryId, props.state]
@@ -62,17 +62,18 @@ export function RouteMap(props: RouteMapProps) {
   const effectiveZoom = routeFitZoom(cameraFit) * props.zoom;
   const focusedCountry = countries.find((country) => country.country.id === props.focusedCountryId) ?? null;
   const hiddenGuessCount = props.state.attempt.guesses.filter((guess) => !countries.some((country) => country.country.id === guess.countryId)).length;
+  const renderCountries = useMemo(() => routeMapRenderCountries(countries, { showBackdrop }), [countries, showBackdrop]);
   const projectedCountries = useMemo(
     () =>
       projectRouteCountries({
-        countries,
+        countries: renderCountries,
         rotation,
         viewport: {
           ...surfaceSize,
           zoom: effectiveZoom
         }
       }),
-    [countries, effectiveZoom, rotation, surfaceSize]
+    [effectiveZoom, renderCountries, rotation, surfaceSize]
   );
   const graticulePaths = useMemo(
     () =>
@@ -105,6 +106,7 @@ export function RouteMap(props: RouteMapProps) {
   function endGlobeGesture() {
     if (!gestureActiveRef.current) return;
     gestureActiveRef.current = false;
+    setShowBackdrop(true);
     callbacksRef.current.onGlobeGestureEnd?.();
   }
 
@@ -119,6 +121,7 @@ export function RouteMap(props: RouteMapProps) {
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (event) => {
           gestureActiveRef.current = true;
+          setShowBackdrop(false);
           callbacksRef.current.onGlobeGestureStart?.();
           dragStartRef.current = {
             x: event.nativeEvent.locationX,
@@ -243,6 +246,10 @@ export const globeFeedbackColors = {
     border: "#ffd1db"
   }
 } as const;
+
+export function routeMapRenderCountries(countries: RouteGlobeCountry[], options: { showBackdrop: boolean }): RouteGlobeCountry[] {
+  return options.showBackdrop ? countries : countries.filter((country) => country.feedback !== "backdrop");
+}
 
 function buildGraticulePaths(options: { rotation: GlobeRotation; viewport: { width: number; height: number; zoom: number } }): string[] {
   const latitudeLines = [-60, -30, 0, 30, 60].map((latitude) =>

@@ -3,8 +3,6 @@ import {
   adjacency,
   borderPolicy,
   countries,
-  countryBackdropGeometries,
-  countryBackdropGeometrySource,
   countryGeometries,
   countryGeometrySource,
   dailySchedule,
@@ -58,9 +56,6 @@ describe("curated game data", () => {
     expect(countryGeometrySource.coordinatePrecision).toBe(1);
     expect(countryGeometries).toHaveLength(countries.length);
     expect(new Set(countryGeometries.map((geometry) => geometry.countryId))).toEqual(new Set(countries.map((country) => country.id)));
-    expect(countryBackdropGeometrySource.simplificationTolerance).toBe(1.8);
-    expect(countryBackdropGeometries).toHaveLength(countries.length);
-    expect(new Set(countryBackdropGeometries.map((geometry) => geometry.countryId))).toEqual(new Set(countries.map((country) => country.id)));
   });
 
   it("keeps generated country geometries detailed enough for gameplay zoom levels", () => {
@@ -72,16 +67,6 @@ describe("curated game data", () => {
     expect(countByCountry.get("ita")).toBeGreaterThan(150);
     expect(countByCountry.get("portugal")).toBeGreaterThan(80);
     expect(countByCountry.get("turkey")).toBeGreaterThan(120);
-  });
-
-  it("bundles a lighter geometry set for muted world-map backdrops", () => {
-    const foregroundPathCommands = countryGeometries.reduce((sum, geometry) => sum + (geometry.pathData.match(/[ML]/g) ?? []).length, 0);
-    const backdropPathCommands = countryBackdropGeometries.reduce((sum, geometry) => sum + (geometry.pathData.match(/[ML]/g) ?? []).length, 0);
-    const foregroundBrazil = countryGeometries.find((geometry) => geometry.countryId === "bra");
-    const backdropBrazil = countryBackdropGeometries.find((geometry) => geometry.countryId === "bra");
-
-    expect(backdropPathCommands).toBeLessThan(foregroundPathCommands * 0.5);
-    expect((backdropBrazil?.pathData.match(/[ML]/g) ?? []).length).toBeLessThan((foregroundBrazil?.pathData.match(/[ML]/g) ?? []).length * 0.5);
   });
 
   it("serves scheduled puzzle metadata with a computed route length and guess limit", () => {
