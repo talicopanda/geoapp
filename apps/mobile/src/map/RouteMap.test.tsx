@@ -2,7 +2,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from "rea
 import { describe, expect, it, vi } from "vitest";
 import { countryGeometries, fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
 import { createState, submitGuess } from "@geoapp/game-engine";
-import { globeFeedbackColors, routeFitZoom, routeMapRenderCountries, RouteMap } from "./RouteMap";
+import { globeFeedbackColors, routeFitZoom, routeMapRenderCountries, routeMapTooltipMeta, RouteMap } from "./RouteMap";
 import { buildRouteGlobeCountries } from "./routeGlobeModel";
 
 vi.mock("react", async () => {
@@ -148,6 +148,18 @@ describe("RouteMap component", () => {
     expect(idleCountries.some((country) => country.feedback === "backdrop")).toBe(true);
     expect(dragCountries.some((country) => country.feedback === "backdrop")).toBe(false);
     expect(dragCountries.some((country) => country.country.id === "germany")).toBe(true);
+  });
+
+  it("shows backdrop country tooltips without status metadata", () => {
+    const state = ["Germany", "Austria", "Hungary", "Romania", "Bulgaria"].reduce((current, guess) => submitGuess(current, guess), fixtureState());
+    const countries = buildRouteGlobeCountries({ state, geometries: countryGeometries });
+    const brazil = countries.find((country) => country.country.id === "bra");
+    const germany = countries.find((country) => country.country.id === "germany");
+
+    expect(brazil?.feedback).toBe("backdrop");
+    expect(germany?.feedback).toBe("optimal");
+    expect(brazil ? routeMapTooltipMeta(brazil) : "missing").toBeNull();
+    expect(germany ? routeMapTooltipMeta(germany) : "missing").toBe("optimal · active");
   });
 });
 

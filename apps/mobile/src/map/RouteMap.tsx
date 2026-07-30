@@ -61,6 +61,7 @@ export function RouteMap(props: RouteMapProps) {
   );
   const effectiveZoom = routeFitZoom(cameraFit) * props.zoom;
   const focusedCountry = countries.find((country) => country.country.id === props.focusedCountryId) ?? null;
+  const focusedCountryTooltipMeta = focusedCountry ? routeMapTooltipMeta(focusedCountry) : null;
   const hiddenGuessCount = props.state.attempt.guesses.filter((guess) => !countries.some((country) => country.country.id === guess.countryId)).length;
   const renderCountries = useMemo(() => routeMapRenderCountries(countries, { showBackdrop }), [countries, showBackdrop]);
   const projectedCountries = useMemo(
@@ -202,7 +203,7 @@ export function RouteMap(props: RouteMapProps) {
       {focusedCountry ? (
         <View pointerEvents="none" style={styles.tooltip}>
           <Text style={styles.tooltipName}>{focusedCountry.country.name}</Text>
-          <Text style={styles.tooltipMeta}>{focusedCountry.feedback === "given" ? focusedCountry.givenRole : `${focusedCountry.feedback} · ${focusedCountry.active ? "active" : "inactive"}`}</Text>
+          {focusedCountryTooltipMeta ? <Text style={styles.tooltipMeta}>{focusedCountryTooltipMeta}</Text> : null}
         </View>
       ) : null}
       {hiddenGuessCount > 0 ? (
@@ -249,6 +250,12 @@ export const globeFeedbackColors = {
 
 export function routeMapRenderCountries(countries: RouteGlobeCountry[], options: { showBackdrop: boolean }): RouteGlobeCountry[] {
   return options.showBackdrop ? countries : countries.filter((country) => country.feedback !== "backdrop");
+}
+
+export function routeMapTooltipMeta(country: RouteGlobeCountry): string | null {
+  if (country.feedback === "backdrop") return null;
+  if (country.feedback === "given") return country.givenRole;
+  return `${country.feedback} · ${country.active ? "active" : "inactive"}`;
 }
 
 function buildGraticulePaths(options: { rotation: GlobeRotation; viewport: { width: number; height: number; zoom: number } }): string[] {
