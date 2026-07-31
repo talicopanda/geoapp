@@ -1,7 +1,7 @@
 import type { Country, CountryGeometry, CountryId, RouteFeedback } from "@geoapp/contracts";
 import type { DailyPuzzleState } from "@geoapp/game-engine";
 
-export type RouteMapFeedback = RouteFeedback | "given" | "hinted" | "review" | "backdrop";
+export type RouteMapFeedback = RouteFeedback | "given" | "outline-hint" | "letter-shape-hint" | "hinted" | "review" | "backdrop";
 
 export type RouteMapCountry = {
   country: Country;
@@ -70,13 +70,15 @@ function feedbackForVisibleCountry(countryId: CountryId, routeFeedback: RouteFee
   if (routeFeedback) return routeFeedback;
   if (state.attempt.result?.status === "failed" && state.attempt.result.shortestRoute.includes(countryId)) return "review";
   if (countryId === state.puzzle.startCountryId || countryId === state.puzzle.destinationCountryId) return "given";
-  if (state.attempt.hints.some((hint) => hint.countryIds.includes(countryId))) return "hinted";
+  if (state.attempt.hints.some((hint) => hint.kind === "shortest-path" && hint.countryIds.includes(countryId))) return "hinted";
+  if (state.attempt.hints.some((hint) => hint.kind === "letter-shape" && hint.countryIds.includes(countryId))) return "letter-shape-hint";
+  if (state.attempt.hints.some((hint) => hint.kind === "outline" && hint.countryIds.includes(countryId))) return "outline-hint";
   return "given";
 }
 
 function accessibilityLabel(countryName: string, feedback: RouteMapFeedback, givenRole: RouteMapCountry["givenRole"], active: boolean, tiny: boolean): string {
-  const status = feedback === "given" ? `${givenRole ?? "visible"} country` : feedback === "hinted" ? "hinted route country" : feedback === "review" ? "revealed shortest route country" : feedback === "backdrop" ? "world map backdrop country" : `${feedback} route guess`;
-  const activity = feedback === "given" || feedback === "hinted" || feedback === "review" || feedback === "backdrop" ? "" : active ? ", active" : ", inactive";
+  const status = feedback === "given" ? `${givenRole ?? "visible"} country` : feedback === "hinted" ? "revealed hinted country" : feedback === "letter-shape-hint" ? "initial and shape hint country" : feedback === "outline-hint" ? "outline hint country" : feedback === "review" ? "revealed shortest route country" : feedback === "backdrop" ? "world map backdrop country" : `${feedback} route guess`;
+  const activity = feedback === "given" || feedback === "hinted" || feedback === "letter-shape-hint" || feedback === "outline-hint" || feedback === "review" || feedback === "backdrop" ? "" : active ? ", active" : ", inactive";
   const affordance = tiny ? ", tiny country marker" : "";
   return `${countryName}, ${status}${activity}${affordance}`;
 }

@@ -10,22 +10,18 @@ type RouteHintsProps = {
 const hintOptions: Array<{
   kind: RouteHintKind;
   label: string;
-  detail: string;
 }> = [
   {
     kind: "outline",
-    label: "Outlines",
-    detail: "Nearby"
+    label: "Show next country shape"
   },
   {
     kind: "letter-shape",
-    label: "Initial",
-    detail: "Shape"
+    label: "Show next country initial"
   },
   {
     kind: "shortest-path",
-    label: "Next",
-    detail: "Path"
+    label: "Show next country"
   }
 ];
 
@@ -39,25 +35,11 @@ export function RouteHints(props: RouteHintsProps) {
         return (
           <Pressable key={hint.kind} disabled={locked || Boolean(usedHint)} onPress={() => props.onUseHint(hint.kind)} style={({ pressed }) => [styles.hintButton, usedHint ? styles.hintButtonUsed : null, locked || usedHint ? styles.hintButtonDisabled : null, pressed ? styles.hintButtonPressed : null]}>
             <Text style={styles.hintLabel}>{hint.label}</Text>
-            <Text style={styles.hintDetail}>{usedHint ? usedHintSummary(props.state, usedHint.kind) : `${hint.detail} -${usedHintPenaltyPreview(props.state, hint.kind)}`}</Text>
           </Pressable>
         );
       })}
     </View>
   );
-}
-
-function usedHintSummary(state: DailyPuzzleState, kind: RouteHintKind): string {
-  const hint = state.attempt.hints.find((item) => item.kind === kind);
-  if (!hint) return "";
-  if (hint.kind === "letter-shape") return hint.firstLetter ? `${hint.firstLetter} shown` : "Used";
-  return `${hint.countryIds.length} shown`;
-}
-
-function usedHintPenaltyPreview(state: DailyPuzzleState, kind: RouteHintKind): number {
-  if (kind === "outline") return state.hints.outlinePenalty;
-  if (kind === "letter-shape") return state.hints.letterShapePenalty;
-  return state.hints.shortestPathPenalty;
 }
 
 const styles = StyleSheet.create({
@@ -90,12 +72,7 @@ const styles = StyleSheet.create({
   hintLabel: {
     color: "#f4fffb",
     fontSize: 13,
-    fontWeight: "900"
-  },
-  hintDetail: {
-    marginTop: 3,
-    color: "#a8acc8",
-    fontSize: 11,
-    fontWeight: "800"
+    fontWeight: "900",
+    textAlign: "center"
   }
 });

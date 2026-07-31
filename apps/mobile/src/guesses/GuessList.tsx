@@ -31,7 +31,7 @@ export function GuessList(props: GuessListProps) {
               onPress={() => {
                 props.onInspectCountry(item.countryId);
               }}
-              style={({ pressed }) => [styles.guessRow, index === 0 ? styles.firstGuessRow : null, pressed ? styles.guessRowPressed : null]}
+              style={({ pressed }) => [styles.guessRow, item.active ? styles.activeGuessRow : styles.compactGuessRow, index === 0 ? styles.firstGuessRow : null, pressed ? styles.guessRowPressed : null]}
             >
               <Text style={styles.guessNumber}>{index + 1}.</Text>
               <View style={styles.guessSummary}>
@@ -133,9 +133,7 @@ function CheckpointPanel(props: {
 }
 
 const styles = StyleSheet.create({
-  guessListPanel: {
-    marginBottom: 24
-  },
+  guessListPanel: {},
   sectionTitle: {
     color: "#f4fffb",
     fontSize: 18,
@@ -146,13 +144,19 @@ const styles = StyleSheet.create({
     color: "#a8acc8"
   },
   guessRow: {
-    minHeight: 44,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "#353254",
-    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 10
+  },
+  activeGuessRow: {
+    minHeight: 44,
+    paddingVertical: 8
+  },
+  compactGuessRow: {
+    minHeight: 36,
+    paddingVertical: 7
   },
   firstGuessRow: {
     marginTop: 10
