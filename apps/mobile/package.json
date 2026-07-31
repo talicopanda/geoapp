@@ -6,7 +6,10 @@
   "main": "index.ts",
   "scripts": {
     "start": "expo start --host localhost",
+    "start:tunnel": "expo start --tunnel",
     "ios": "expo start --ios",
+    "ios:device": "expo run:ios --device",
+    "ios:device:release": "expo run:ios --device --configuration Release",
     "start:clear": "expo start --ios --clear"
   },
   "dependencies": {

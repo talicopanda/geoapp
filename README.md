@@ -36,6 +36,41 @@ The mobile app defaults to `http://127.0.0.1:8787`, which is right for the iOS s
 
 The API dev server listens on `0.0.0.0` by default so physical devices on the same network can reach it. To restrict it to loopback-only, run it with `HOST=127.0.0.1 npm run dev:api`.
 
+## Run on an iPhone away from your network
+
+There are three useful device modes:
+
+1. Same-network dev loop: fastest for local iteration, but the iPhone must reach your Mac.
+
+```sh
+EXPO_PUBLIC_API_BASE_URL=http://YOUR_MAC_LAN_IP:8787 npm run dev:api
+cd apps/mobile
+EXPO_PUBLIC_API_BASE_URL=http://YOUR_MAC_LAN_IP:8787 npm run ios:device
+```
+
+2. Tunnel dev loop: the iPhone can be off your Wi-Fi, but your Mac still has to be running Expo and the API still needs a reachable URL.
+
+```sh
+cd apps/mobile
+npm run start:tunnel
+```
+
+3. On-the-go install: use a Release/internal build so the JavaScript bundle is inside the app and Metro is not required.
+
+```sh
+cd apps/mobile
+EXPO_PUBLIC_API_BASE_URL=https://YOUR_PUBLIC_API_URL npm run ios:device:release
+```
+
+For a shareable beta build, use EAS:
+
+```sh
+eas init
+EXPO_PUBLIC_API_BASE_URL=https://YOUR_PUBLIC_API_URL eas build --platform ios --profile preview
+```
+
+The Daily Route can fall back to bundled game data if the API is unavailable. Push notification registration still needs a public API URL because the iPhone has to send its Expo push token to the app server.
+
 ## Test
 
 Run the automated checks:
