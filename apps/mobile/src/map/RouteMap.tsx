@@ -62,6 +62,7 @@ export function RouteMap(props: RouteMapProps) {
   );
   const effectiveZoom = routeFitZoom(cameraFit) * props.zoom;
   const focusedCountry = countries.find((country) => country.country.id === props.focusedCountryId) ?? null;
+  const focusedCountryTooltipTitle = focusedCountry ? routeMapTooltipTitle(focusedCountry, props.state) : null;
   const focusedCountryTooltipMeta = focusedCountry ? routeMapTooltipMeta(focusedCountry) : null;
   const hiddenGuessCount = props.state.attempt.guesses.filter((guess) => !countries.some((country) => country.country.id === guess.countryId)).length;
   const renderCountries = useMemo(() => routeMapRenderCountries(countries, { showBackdrop }), [countries, showBackdrop]);
@@ -204,7 +205,7 @@ export function RouteMap(props: RouteMapProps) {
       </View>
       {focusedCountry ? (
         <View pointerEvents="none" style={styles.tooltip}>
-          <Text style={styles.tooltipName}>{focusedCountry.country.name}</Text>
+          <Text style={styles.tooltipName}>{focusedCountryTooltipTitle}</Text>
           {focusedCountryTooltipMeta ? <Text style={styles.tooltipMeta}>{focusedCountryTooltipMeta}</Text> : null}
         </View>
       ) : null}
@@ -222,6 +223,16 @@ export const globeFeedbackColors = {
     fill: "#25d5f2",
     stroke: "#b5f4ff",
     border: "#e0faff"
+  },
+  "outline-hint": {
+    fill: "rgba(250, 204, 21, 0.12)",
+    stroke: "#fde68a",
+    border: "#fde68a"
+  },
+  "letter-shape-hint": {
+    fill: "#facc15",
+    stroke: "#fff4a3",
+    border: "#fff8c7"
   },
   hinted: {
     fill: "#facc15",
@@ -259,6 +270,15 @@ export function routeMapRenderCountries(countries: RouteGlobeCountry[], options:
   return options.showBackdrop ? countries : countries.filter((country) => country.feedback !== "backdrop");
 }
 
+export function routeMapTooltipTitle(country: RouteGlobeCountry, state: DailyPuzzleState): string {
+  if (country.feedback === "outline-hint") return "Outline hint";
+  if (country.feedback === "letter-shape-hint") {
+    const hint = state.attempt.hints.find((item) => item.kind === "letter-shape" && item.countryIds.includes(country.country.id));
+    return hint?.firstLetter ? `${hint.firstLetter}...` : "Initial hint";
+  }
+  return country.country.name;
+}
+
 export function routeMapGestureIsTap(gesture: { dx: number; dy: number }): boolean {
   return Math.hypot(gesture.dx, gesture.dy) <= tapGestureThreshold;
 }
@@ -266,7 +286,9 @@ export function routeMapGestureIsTap(gesture: { dx: number; dy: number }): boole
 export function routeMapTooltipMeta(country: RouteGlobeCountry): string | null {
   if (country.feedback === "backdrop") return null;
   if (country.feedback === "given") return country.givenRole;
-  if (country.feedback === "hinted") return "hint";
+  if (country.feedback === "outline-hint") return "nearby outline";
+  if (country.feedback === "letter-shape-hint") return "shape hint";
+  if (country.feedback === "hinted") return "revealed hint";
   return `${country.feedback} · ${country.active ? "active" : "inactive"}`;
 }
 

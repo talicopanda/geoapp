@@ -9,7 +9,7 @@ import { useCheckpointFlow } from "./src/guesses/useCheckpointFlow";
 import { RouteHints } from "./src/hints/RouteHints";
 import { RouteMap } from "./src/map/RouteMap";
 import { AttemptResultSummary } from "./src/results/AttemptResultSummary";
-import { loadDailyAttempt, saveDailyAttempt } from "./src/storage/localProgress";
+import { clearAllDailyAttempts, loadDailyAttempt, saveDailyAttempt } from "./src/storage/localProgress";
 
 export default function App() {
   const today = useMemo(() => utcDateKey(), []);
@@ -133,11 +133,38 @@ export default function App() {
     setState(nextState);
     const latestHint = nextState.attempt.hints.length > loadedState.attempt.hints.length ? nextState.attempt.hints.at(-1) : null;
     const hintedCountryId = latestHint?.countryIds[0] ?? null;
-    if (hintedCountryId) {
+    if (latestHint?.kind === "shortest-path" && hintedCountryId) {
       setFocusedCountryId(hintedCountryId);
       setCameraTargetCountryId(hintedCountryId);
       setCameraRevision((revision) => revision + 1);
+    } else if (latestHint?.kind === "letter-shape" && hintedCountryId) {
+      setFocusedCountryId(null);
+      setCameraTargetCountryId(hintedCountryId);
+      setCameraRevision((revision) => revision + 1);
+    } else {
+      setFocusedCountryId(null);
     }
+  }
+
+  async function handleResetLocalProgress() {
+    await clearAllDailyAttempts();
+    setGuess("");
+    setCountrySuggestionsOpen(false);
+    setFocusedCountryId(null);
+    setCameraTargetCountryId(null);
+    setCameraRevision((revision) => revision + 1);
+    setMapZoom(1);
+    checkpointFlow.closeCheckpoint();
+    setState(
+      createState({
+        puzzle: loadedState.puzzle,
+        countries: loadedState.countries,
+        adjacency: loadedState.adjacency,
+        scoring: loadedState.scoring,
+        hints: loadedState.hints,
+        date: today
+      })
+    );
   }
 
   return (
@@ -148,6 +175,11 @@ export default function App() {
             <Text style={styles.title}>Daily Route</Text>
             <Text style={styles.status}>{headerStatusLabel(loadedState)}</Text>
           </View>
+          {__DEV__ ? (
+            <Pressable onPress={handleResetLocalProgress} style={({ pressed }) => [styles.devResetButton, pressed ? styles.devResetButtonPressed : null]}>
+              <Text style={styles.devResetButtonText}>Reset local progress</Text>
+            </Pressable>
+          ) : null}
 
           <View style={styles.routeRow}>
             <GivenCountry label="Start" name={countryName(loadedState.puzzle.startCountryId)} />
@@ -310,6 +342,23 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textTransform: "capitalize",
     alignSelf: "center"
+  },
+  devResetButton: {
+    marginTop: 12,
+    alignSelf: "flex-start",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#4c416f",
+    paddingHorizontal: 10,
+    paddingVertical: 8
+  },
+  devResetButtonPressed: {
+    backgroundColor: "#27213f"
+  },
+  devResetButtonText: {
+    color: "#c4b5fd",
+    fontSize: 12,
+    fontWeight: "800"
   },
   routeRow: {
     marginTop: 18,

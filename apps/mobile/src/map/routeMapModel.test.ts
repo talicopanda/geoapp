@@ -99,15 +99,37 @@ describe("route map model", () => {
     });
   });
 
-  it("draws hinted countries without making them guesses", () => {
+  it("draws letter-shape hinted countries as partial clues without making them guesses", () => {
     const state = submitRouteHint(fixtureState(), "letter-shape");
     const countries = buildRouteMapCountries({ state, geometries: countryGeometries });
     const germany = countries.find((country) => country.country.id === "germany");
 
     expect(state.attempt.guesses).toHaveLength(0);
     expect(germany).toMatchObject({
+      feedback: "letter-shape-hint",
+      accessibilityLabel: "Germany, initial and shape hint country"
+    });
+  });
+
+  it("draws outline hinted countries as outline-only clues", () => {
+    const state = submitRouteHint(fixtureState(), "outline");
+    const countries = buildRouteMapCountries({ state, geometries: countryGeometries });
+    const germany = countries.find((country) => country.country.id === "germany");
+
+    expect(germany).toMatchObject({
+      feedback: "outline-hint",
+      accessibilityLabel: "Germany, outline hint country"
+    });
+  });
+
+  it("draws shortest-path hinted countries as full reveals", () => {
+    const state = submitRouteHint(fixtureState(), "shortest-path");
+    const countries = buildRouteMapCountries({ state, geometries: countryGeometries });
+    const germany = countries.find((country) => country.country.id === "germany");
+
+    expect(germany).toMatchObject({
       feedback: "hinted",
-      accessibilityLabel: "Germany, hinted route country"
+      accessibilityLabel: "Germany, revealed hinted country"
     });
   });
 

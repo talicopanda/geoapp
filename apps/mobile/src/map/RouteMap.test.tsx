@@ -1,8 +1,8 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { countryGeometries, fixtureAdjacency, fixtureCountries, fixtureDailyPuzzle } from "@geoapp/game-data";
-import { createState, submitGuess } from "@geoapp/game-engine";
-import { globeFeedbackColors, routeFitZoom, routeMapGestureIsTap, routeMapRenderCountries, routeMapTooltipMeta, RouteMap } from "./RouteMap";
+import { createState, submitGuess, submitRouteHint } from "@geoapp/game-engine";
+import { globeFeedbackColors, routeFitZoom, routeMapGestureIsTap, routeMapRenderCountries, routeMapTooltipMeta, routeMapTooltipTitle, RouteMap } from "./RouteMap";
 import { buildRouteGlobeCountries } from "./routeGlobeModel";
 
 vi.mock("react", async () => {
@@ -126,6 +126,8 @@ describe("RouteMap component", () => {
 
   it("keeps route feedback colors in the Geoapp palette", () => {
     expect(globeFeedbackColors.given.fill).toBe("#25d5f2");
+    expect(globeFeedbackColors["outline-hint"].fill).toBe("rgba(250, 204, 21, 0.12)");
+    expect(globeFeedbackColors["letter-shape-hint"].fill).toBe("#facc15");
     expect(globeFeedbackColors.hinted.fill).toBe("#facc15");
     expect(globeFeedbackColors.backdrop.fill).toBe("#34364a");
     expect(globeFeedbackColors.optimal.fill).toBe("#a855f7");
@@ -167,6 +169,25 @@ describe("RouteMap component", () => {
     expect(germany?.feedback).toBe("optimal");
     expect(brazil ? routeMapTooltipMeta(brazil) : "missing").toBeNull();
     expect(germany ? routeMapTooltipMeta(germany) : "missing").toBe("optimal · active");
+  });
+
+  it("does not reveal country names in partial hint tooltips", () => {
+    const outlineState = submitRouteHint(fixtureState(), "outline");
+    const outlineCountries = buildRouteGlobeCountries({ state: outlineState, geometries: countryGeometries });
+    const outlineGermany = outlineCountries.find((country) => country.country.id === "germany");
+    const initialState = submitRouteHint(fixtureState(), "letter-shape");
+    const initialCountries = buildRouteGlobeCountries({ state: initialState, geometries: countryGeometries });
+    const initialGermany = initialCountries.find((country) => country.country.id === "germany");
+    const nextState = submitRouteHint(fixtureState(), "shortest-path");
+    const nextCountries = buildRouteGlobeCountries({ state: nextState, geometries: countryGeometries });
+    const nextGermany = nextCountries.find((country) => country.country.id === "germany");
+
+    expect(outlineGermany ? routeMapTooltipTitle(outlineGermany, outlineState) : "missing").toBe("Outline hint");
+    expect(outlineGermany ? routeMapTooltipMeta(outlineGermany) : "missing").toBe("nearby outline");
+    expect(initialGermany ? routeMapTooltipTitle(initialGermany, initialState) : "missing").toBe("G...");
+    expect(initialGermany ? routeMapTooltipMeta(initialGermany) : "missing").toBe("shape hint");
+    expect(nextGermany ? routeMapTooltipTitle(nextGermany, nextState) : "missing").toBe("Germany");
+    expect(nextGermany ? routeMapTooltipMeta(nextGermany) : "missing").toBe("revealed hint");
   });
 });
 
