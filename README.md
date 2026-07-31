@@ -55,21 +55,23 @@ cd apps/mobile
 npm run start:tunnel
 ```
 
-3. On-the-go install: use a Release/internal build so the JavaScript bundle is inside the app and Metro is not required.
+3. On-the-go install: use a Release/internal build so the JavaScript bundle is inside the app and Metro is not required. Use bundled Daily Packets when testing away from your computer or before the API is deployed.
 
 ```sh
 cd apps/mobile
-EXPO_PUBLIC_API_BASE_URL=https://YOUR_PUBLIC_API_URL npm run ios:device:release
+EXPO_PUBLIC_DAILY_PACKET_SOURCE=bundled npm run ios:device:release
 ```
 
 For a shareable beta build, use EAS:
 
 ```sh
 eas init
-EXPO_PUBLIC_API_BASE_URL=https://YOUR_PUBLIC_API_URL eas build --platform ios --profile preview
+eas build --platform ios --profile preview
 ```
 
-The Daily Route can fall back to bundled game data if the API is unavailable. Push notification registration still needs a public API URL because the iPhone has to send its Expo push token to the app server.
+The `preview` EAS profile uses bundled Daily Packets, which lets the app exercise the same response parsing path without requiring a deployed app server. The current bundled schedule covers 30 daily routes through `2026-08-26`.
+
+Daily reminders for this beta can be scheduled locally on the iPhone, so they do not require our backend, Expo Push Service, or Apple Push Notification service. Server push registration still exists as a foundation for later targeted or server-driven reminders, and that future path will need a public API URL.
 
 ## Test
 

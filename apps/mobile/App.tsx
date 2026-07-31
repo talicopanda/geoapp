@@ -12,8 +12,6 @@ import { DailyReminderOptIn } from "./src/notifications/DailyReminderOptIn";
 import { AttemptResultSummary } from "./src/results/AttemptResultSummary";
 import { clearAllDailyAttempts, loadDailyAttempt, saveDailyAttempt } from "./src/storage/localProgress";
 
-const mobileAppVersion = "0.1.0";
-
 export default function App() {
   const today = useMemo(() => utcDateKey(), []);
   const [guess, setGuess] = useState("");
@@ -190,7 +188,7 @@ export default function App() {
             <GivenCountry label="Destination" name={countryName(loadedState.puzzle.destinationCountryId)} />
           </View>
 
-          <DailyReminderOptIn appVersion={mobileAppVersion} gameDataVersion={gameDataVersion} />
+          <DailyReminderOptIn />
 
           {locked ? (
             <AttemptResultSummary state={loadedState} />

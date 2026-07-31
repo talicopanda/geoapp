@@ -1,15 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { DataVersion } from "@geoapp/contracts";
-import { createExpoNotificationAdapter } from "./expoNotificationAdapter";
-import { loadNotificationRegistrationState, saveNotificationDeclined, saveNotificationRegistered, type LocalNotificationRegistrationState } from "./localNotificationRegistration";
-import { registerForDailyReminderNotifications } from "./notificationService";
-import { registerDevicePushTokenWithServer } from "./pushRegistrationClient";
-
-type DailyReminderOptInProps = {
-  appVersion: string;
-  gameDataVersion: DataVersion;
-};
+import { createExpoLocalReminderAdapter } from "./expoLocalReminderAdapter";
+import { loadNotificationRegistrationState, saveNotificationDeclined, saveNotificationScheduled, type LocalNotificationRegistrationState } from "./localNotificationRegistration";
+import { scheduleLocalDailyReminder } from "./localReminderService";
 
 const defaultReminder = {
   enabled: true,
@@ -17,10 +10,10 @@ const defaultReminder = {
   utcMinute: 0
 } as const;
 
-export function DailyReminderOptIn(props: DailyReminderOptInProps) {
+export function DailyReminderOptIn() {
   const [state, setState] = useState<LocalNotificationRegistrationState>({ status: "unknown" });
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("Get a daily reminder when the UTC puzzle is ready.");
+  const [message, setMessage] = useState("Get a daily reminder from this iPhone when the UTC puzzle is ready.");
 
   useEffect(() => {
     let cancelled = false;
@@ -36,21 +29,16 @@ export function DailyReminderOptIn(props: DailyReminderOptInProps) {
     setBusy(true);
     setMessage("Requesting notification permission...");
     try {
-      const result = await registerForDailyReminderNotifications({
-        adapter: createExpoNotificationAdapter(),
-        client: {
-          register: (registration) => registerDevicePushTokenWithServer({ registration })
-        },
+      const result = await scheduleLocalDailyReminder({
+        adapter: createExpoLocalReminderAdapter(),
         store: {
           saveDeclined: () => saveNotificationDeclined(),
-          saveRegistered: (options) => saveNotificationRegistered(options)
+          saveScheduled: (options) => saveNotificationScheduled(options)
         },
-        appVersion: props.appVersion,
-        gameDataVersion: props.gameDataVersion,
-        reminder: defaultReminder
+        reminders: defaultReminder
       });
       setState(result.localState);
-      setMessage(result.status === "registered" ? "Daily reminders are on." : "Reminders are off. You can keep playing.");
+      setMessage(result.status === "scheduled" ? "Daily reminders are scheduled on this iPhone." : "Reminders are off. You can keep playing.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to enable reminders right now.");
     } finally {
@@ -69,10 +57,10 @@ export function DailyReminderOptIn(props: DailyReminderOptInProps) {
   return (
     <View style={styles.panel}>
       <View style={styles.copy}>
-        <Text style={styles.title}>{state.status === "registered" ? "Daily reminders on" : "Daily reminder"}</Text>
+        <Text style={styles.title}>{state.status === "scheduled" || state.status === "registered" ? "Daily reminders on" : "Daily reminder"}</Text>
         <Text style={styles.message}>{message}</Text>
       </View>
-      {state.status === "registered" ? (
+      {state.status === "scheduled" || state.status === "registered" ? (
         <Text style={styles.status}>On</Text>
       ) : (
         <View style={styles.actions}>

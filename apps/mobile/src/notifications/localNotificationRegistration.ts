@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { DevicePushRegistrationResponse } from "@geoapp/contracts";
+import type { DailyReminderSettings, DevicePushRegistrationResponse } from "@geoapp/contracts";
 
 const registrationStateKey = "geoapp.notificationRegistration";
 
@@ -17,6 +17,12 @@ export type LocalNotificationRegistrationState =
       tokenType: "expo";
       platform: "ios" | "android";
       registeredAt: string;
+      updatedAt: string;
+    }
+  | {
+      status: "scheduled";
+      scheduledNotificationId: string;
+      reminders: DailyReminderSettings;
       updatedAt: string;
     };
 
@@ -52,6 +58,21 @@ export async function saveNotificationRegistered(options: {
     tokenType: options.tokenType,
     platform: options.platform,
     registeredAt: options.response.registeredAt,
+    updatedAt: (options.now ?? new Date()).toISOString()
+  };
+  await AsyncStorage.setItem(registrationStateKey, JSON.stringify(state));
+  return state;
+}
+
+export async function saveNotificationScheduled(options: {
+  scheduledNotificationId: string;
+  reminders: DailyReminderSettings;
+  now?: Date;
+}): Promise<LocalNotificationRegistrationState> {
+  const state: LocalNotificationRegistrationState = {
+    status: "scheduled",
+    scheduledNotificationId: options.scheduledNotificationId,
+    reminders: options.reminders,
     updatedAt: (options.now ?? new Date()).toISOString()
   };
   await AsyncStorage.setItem(registrationStateKey, JSON.stringify(state));
