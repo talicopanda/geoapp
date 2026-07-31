@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { CountryId } from "@geoapp/contracts";
 import { capitalCheckpointOptions, flagCheckpointOptions, routeGuessStars, type DailyPuzzleState } from "@geoapp/game-engine";
 import { flagEmojiForCountry, flagEmojiForCountryId } from "../countries/flagEmoji";
@@ -105,7 +105,14 @@ function CheckpointPanel(props: {
       ) : props.kind === "flag" ? (
         <View style={styles.flagOptions}>
           {flagCheckpointOptions(props.state, props.countryId).map((option) => (
-            <Pressable key={option.id} onPress={() => props.onFlagAttempt(props.countryId, option.id)} style={styles.flagOption}>
+            <Pressable
+              key={option.id}
+              onPress={() => {
+                Keyboard.dismiss();
+                props.onFlagAttempt(props.countryId, option.id);
+              }}
+              style={styles.flagOption}
+            >
               <View style={styles.flagTokenFrame}>
                 <Text style={styles.flagToken}>{flagEmojiForCountry(option)}</Text>
               </View>
@@ -114,7 +121,7 @@ function CheckpointPanel(props: {
         </View>
       ) : (
         <View>
-          <TextInput value={props.capitalQuery} onChangeText={props.onCapitalQueryChange} placeholder="Type a capital" placeholderTextColor="#8f95b2" editable={!attempted} style={styles.input} />
+          <TextInput value={props.capitalQuery} onChangeText={props.onCapitalQueryChange} placeholder="Type a capital" placeholderTextColor="#8f95b2" editable={!attempted} autoCorrect={false} autoCapitalize="words" returnKeyType="done" style={styles.input} />
           {!attempted && props.capitalQuery.trim().length > 0 ? (
             <View style={styles.capitalOptions}>
               <ScrollView keyboardShouldPersistTaps="handled">
@@ -310,7 +317,7 @@ const styles = StyleSheet.create({
   },
   capitalOptions: {
     marginTop: 8,
-    maxHeight: 180,
+    maxHeight: 132,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: "#353254",

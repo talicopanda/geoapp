@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { fixtureAdjacency, fixtureCountries, gameDataVersion } from "@geoapp/game-data";
 import type { RouteHintKind } from "@geoapp/contracts";
 import { createState, deserializeAttempt, serializeAttempt, submitGuess, submitRouteHint, utcDateKey, type DailyPuzzleState } from "@geoapp/game-engine";
@@ -172,7 +172,8 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!mapGestureActive}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.keyboardAvoider}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" scrollEnabled={!mapGestureActive}>
         <View style={[styles.panel, styles.headerPanel]}>
           <View style={styles.headerRow}>
             <Text style={styles.title}>Daily Route</Text>
@@ -271,7 +272,8 @@ export default function App() {
             onCloseCheckpoint={checkpointFlow.closeCheckpoint}
           />
         </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -296,6 +298,12 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: "#080817"
+  },
+  keyboardAvoider: {
+    flex: 1
+  },
+  scrollContent: {
+    paddingBottom: 28
   },
   panel: {
     marginHorizontal: 16,
