@@ -8,11 +8,13 @@ import { GuessList } from "./src/guesses/GuessList";
 import { useCheckpointFlow } from "./src/guesses/useCheckpointFlow";
 import { RouteHints } from "./src/hints/RouteHints";
 import { RouteMap } from "./src/map/RouteMap";
-import { DailyReminderOptIn } from "./src/notifications/DailyReminderOptIn";
+import { useDailyReminderAutoRegistration } from "./src/notifications/useDailyReminderAutoRegistration";
 import { AttemptResultSummary } from "./src/results/AttemptResultSummary";
 import { clearAllDailyAttempts, loadDailyAttempt, saveDailyAttempt } from "./src/storage/localProgress";
 
 export default function App() {
+  useDailyReminderAutoRegistration();
+
   const today = useMemo(() => utcDateKey(), []);
   const [guess, setGuess] = useState("");
   const [countrySuggestionsOpen, setCountrySuggestionsOpen] = useState(false);
@@ -187,8 +189,6 @@ export default function App() {
             <Text style={styles.arrow}>to</Text>
             <GivenCountry label="Destination" name={countryName(loadedState.puzzle.destinationCountryId)} />
           </View>
-
-          <DailyReminderOptIn />
 
           {locked ? (
             <AttemptResultSummary state={loadedState} />

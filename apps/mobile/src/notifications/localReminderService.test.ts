@@ -65,4 +65,22 @@ describe("local reminder service", () => {
     expect(adapter.scheduleDailyReminder).not.toHaveBeenCalled();
     expect(store.saveDeclined).toHaveBeenCalledOnce();
   });
+
+  it("requests permission before scheduling when notification status is unknown", async () => {
+    const adapter: LocalReminderNativeAdapter = {
+      getPermissionStatus: vi.fn(async () => "undetermined" as const),
+      requestPermission: vi.fn(async () => "granted" as const),
+      scheduleDailyReminder: vi.fn(async () => "geoapp.daily-route-reminder")
+    };
+
+    const result = await scheduleLocalDailyReminder({
+      adapter,
+      store: reminderStore(),
+      reminders
+    });
+
+    expect(result.status).toBe("scheduled");
+    expect(adapter.requestPermission).toHaveBeenCalledOnce();
+    expect(adapter.scheduleDailyReminder).toHaveBeenCalledOnce();
+  });
 });
