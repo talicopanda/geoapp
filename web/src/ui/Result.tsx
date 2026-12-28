@@ -1,0 +1,89 @@
+import { useState } from "react";
+import { country, flagUrl, shortestRoute } from "../game/countries";
+import { crossings, rank, score, shareText, type Journey } from "../game/journey";
+import { ShareIcon } from "./icons";
+import { Stamp } from "./Stamp";
+
+type Props = { journey: Journey; streak: number; date: string; onPractice: () => void; onHome: (() => void) | null };
+
+export function Result({ journey, streak, date, onPractice, onHome }: Props) {
+  const [copied, setCopied] = useState(false);
+  const { total, route, knowledge, penalty, correct, asked } = score(journey);
+  const { puzzle, par, visits, outcome } = journey;
+  const arrived = outcome === "arrived";
+  const taken = crossings(journey);
+  const shortest = shortestRoute(puzzle.from, puzzle.to)!;
+  const toLearn = visits.filter((v) => !v.flag || !v.capital);
+  const answered = visits.filter((v) => v.capital !== null);
+
+  const share = async () => {
+    const text = shareText(journey, location.origin);
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // Closing the share menu rejects too. Nothing to do.
+    }
+  };
+
+  return (
+    <div className="result">
+      <div className="score-row">
+        <div>
+          <h1>{rank(journey)}</h1>
+          <p className="lead">
+            {arrived
+              ? taken === par ? `You found a shortest route: ${par} crossings.` : `You made it in ${taken} crossings. The shortest is ${par}.`
+              : `${country(puzzle.to).name} will have to wait.`}
+          </p>
+        </div>
+        <p className="score" aria-label={`Score ${total} out of 100`}>{total}<small>/100</small></p>
+      </div>
+
+      {answered.length > 0 && (
+        <div className="stamps">{answered.map((v) => <Stamp key={v.id} id={v.id} date={date} complete={!!(v.flag && v.capital)} />)}</div>
+      )}
+
+      <div className="actions">
+        <button className="button primary" onClick={share}><ShareIcon />{copied ? "Copied" : "Share result"}</button>
+        <button className="button" onClick={onPractice}>Practice trip</button>
+      </div>
+
+      <dl className="breakdown">
+        <div><dt>Route</dt><dd>{route} of 40</dd></div>
+        <div><dt>Flags and capitals{asked > 0 && `, ${correct} of ${asked} right`}</dt><dd>{knowledge} of 60</dd></div>
+        {penalty > 0 && <div><dt>Wrong borders and hints</dt><dd>−{penalty}</dd></div>}
+        {streak > 1 && puzzle.number !== null && <div><dt>Streak</dt><dd>{streak} days</dd></div>}
+      </dl>
+
+      {(!arrived || taken > par) && (
+        <section>
+          <h2>A shortest route</h2>
+          <p>{shortest.map((id) => country(id).name).join(" → ")}</p>
+        </section>
+      )}
+
+      {toLearn.length > 0 && (
+        <section>
+          <h2>Worth remembering</h2>
+          <ul className="learn">
+            {toLearn.map((v) => (
+              <li key={v.id}>
+                <img src={flagUrl(v.id)} alt={`Flag of ${country(v.id).name}`} />
+                <span><b>{country(v.id).name}</b>{country(v.id).capital}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {onHome
+        ? <button className="text-button" onClick={onHome}>Back to today's trip</button>
+        : <p className="quiet">The next daily trip leaves at midnight.</p>}
+    </div>
+  );
+}

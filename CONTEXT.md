@@ -2,6 +2,8 @@
 
 Geoapp is a daily geography puzzle app centered on country-connection challenges. Its domain language distinguishes the connected-country backbone from optional knowledge checks attached to each active guessed country.
 
+> The web app in `web/` uses a simpler model, described in [ADR 0010](docs/adr/0010-web-app-with-telegram-reminders.md). The terms below describe the earlier native app.
+
 ## Language
 
 **Route Puzzle**:
