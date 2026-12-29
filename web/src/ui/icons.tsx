@@ -7,7 +7,6 @@ const icon = (children: ReactNode) => () => (
 );
 
 export const PassportIcon = icon(<><rect x="5" y="3" width="14" height="18" rx="2.5" /><circle cx="12" cy="10" r="3.2" /><path d="M9 17h6" /></>);
-export const BellIcon = icon(<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 21h4" /></>);
 export const HelpIcon = icon(<><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4" /><path d="M12 18h.01" /></>);
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
 export const TargetIcon = icon(<><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></>);

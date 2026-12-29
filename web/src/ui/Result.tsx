@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { country, flagUrl, shortestRoute } from "../game/countries";
 import { crossings, rank, score, shareText, type Journey } from "../game/journey";
+import { shareResult } from "../share";
 import { ShareIcon } from "./icons";
 import { Stamp } from "./Stamp";
 
@@ -8,6 +9,7 @@ type Props = { journey: Journey; streak: number; date: string; onPractice: () =>
 
 export function Result({ journey, streak, date, onPractice, onHome }: Props) {
   const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState<string | null>(null);
   const { total, route, knowledge, penalty, correct, asked } = score(journey);
   const { puzzle, par, visits, outcome } = journey;
   const arrived = outcome === "arrived";
@@ -18,16 +20,11 @@ export function Result({ journey, streak, date, onPractice, onHome }: Props) {
 
   const share = async () => {
     const text = shareText(journey, location.href.split(/[?#]/)[0]);
-    try {
-      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      // Closing the share menu rejects too. Nothing to do.
-    }
+    const outcome = await shareResult(text, matchMedia("(pointer: coarse)").matches);
+    if (outcome === "blocked") setManual(text);
+    if (outcome !== "copied") return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -52,6 +49,13 @@ export function Result({ journey, streak, date, onPractice, onHome }: Props) {
         <button className="button primary" onClick={share}><ShareIcon />{copied ? "Copied" : "Share result"}</button>
         <button className="button" onClick={onPractice}>Practice trip</button>
       </div>
+
+      {manual && (
+        <label className="manual-copy">
+          Your browser blocked sharing. Copy your result from here:
+          <textarea readOnly rows={5} value={manual} onFocus={(event) => event.target.select()} />
+        </label>
+      )}
 
       <dl className="breakdown">
         <div><dt>Route</dt><dd>{route} of 40</dd></div>

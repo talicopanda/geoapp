@@ -31,8 +31,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-        env:
-          VITE_TELEGRAM_CHANNEL: ${{ vars.TELEGRAM_CHANNEL }}
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
