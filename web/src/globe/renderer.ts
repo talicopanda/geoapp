@@ -1,7 +1,7 @@
-import { geoContains, geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
+import { geoContains, geoDistance, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
 import worldUrl from "../data/world.json?url";
 import { country } from "../game/countries";
-import { DETAIL, readLand, type Land, type WorldTopology } from "./land";
+import { DETAIL, gridLines, readLand, type Land, type WorldTopology } from "./land";
 
 export type Scene = {
   /** Countries entered, in order. Colours follow this order. */
@@ -63,7 +63,8 @@ export class GlobeRenderer {
   private pressed: { x: number; y: number } | null = null;
   private tapped: { x: number; y: number } | null = null;
   private badge: { x: number; y: number } | null = null;
-  private graticule = geoGraticule10();
+  private grid = gridLines();
+  /** Precision 0 skips curve smoothing for speed, so everything drawn needs points at most MAX_GAP apart. */
   private projection = geoOrthographic().clipAngle(90).precision(0);
   private cleanup: (() => void)[] = [];
 
@@ -256,7 +257,7 @@ export class GlobeRenderer {
     c.fill();
 
     c.beginPath();
-    path(this.graticule);
+    path(this.grid);
     c.strokeStyle = colours["--sea-line"];
     c.lineWidth = 1;
     c.stroke();

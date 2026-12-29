@@ -2,6 +2,9 @@ import type { Topology } from "topojson-specification";
 
 type Point = [number, number];
 
+/** Longest gap in degrees that still looks curved when drawn as a straight line on the globe. */
+export const MAX_GAP = 3;
+
 /**
  * Thins shared border lines rather than whole countries, so neighbours still meet exactly.
  * Douglas-Peucker with `tolerance` in degrees, allowing for longitude narrowing towards the poles.
@@ -38,6 +41,10 @@ function keep(points: Point[], tolerance: number): Uint8Array {
     for (let i = from + 1; i < to; i++) {
       const distance = distanceToSegment(points[i], points[from], points[to]);
       if (distance > worst) [worst, index] = [distance, i];
+    }
+    if (worst <= tolerance && to - from > 1 && Math.hypot(points[to][0] - points[from][0], points[to][1] - points[from][1]) > MAX_GAP) {
+      index = (from + to) >> 1;
+      worst = Infinity;
     }
     if (worst > tolerance) {
       kept[index] = 1;

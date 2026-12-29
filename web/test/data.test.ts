@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import schedule from "../src/data/schedule.json";
 import world from "../src/data/world.json";
-import { geoArea } from "d3-geo";
-import { readLand, type WorldTopology } from "../src/globe/land";
+import { geoArea, geoDistance } from "d3-geo";
+import { gridLines, readLand, type WorldTopology } from "../src/globe/land";
 import { countries, country, crossingsBetween, matchesExactly, reachable, searchCountries, shortestRoute } from "../src/game/countries";
 
 describe("country data", () => {
@@ -39,6 +39,13 @@ describe("simplified coastlines", () => {
     for (const { id, shape, detail } of land) for (const version of detail) {
       expect(Math.abs(geoArea(version) - geoArea(shape)), id).toBeLessThan(geoArea(shape) / 2 + 1e-9);
     }
+  });
+
+  it("keep points close enough to follow the globe's curve, as does the grid", () => {
+    const longest = (lines: number[][][]) =>
+      Math.max(...lines.flatMap((line) => line.slice(1).map((p, i) => (geoDistance(line[i] as [number, number], p as [number, number]) * 180) / Math.PI)));
+    expect(longest(gridLines().coordinates)).toBeLessThan(3.01);
+    for (const { id, detail } of land) for (const version of detail) expect(longest(version.coordinates), id).toBeLessThan(4);
   });
 
   it("are much lighter for wide views", () => {
