@@ -150,6 +150,6 @@ export function shareText(journey: Journey, url: string): string {
     .map((v) => (v.flag && v.capital ? "🟩" : v.flag || v.capital ? "🟨" : "🟥"))
     .join("");
   const trip = journey.outcome === "arrived" ? `${crossings(journey)} crossings (best ${par})` : "Stranded on the way";
-  const title = puzzle.number ? `Overland #${puzzle.number}` : "Overland practice trip";
+  const title = puzzle.number ? `Travle #${puzzle.number}` : "Travle practice trip";
   return [`${title}: ${total}/100`, `${country(puzzle.from).name} → ${country(puzzle.to).name}`, trip, squares, url].filter(Boolean).join("\n");
 }

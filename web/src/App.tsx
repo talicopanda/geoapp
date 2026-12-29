@@ -9,7 +9,7 @@ import { Globe, type GlobeHandle } from "./globe/Globe";
 import type { Camera, Inset, Scene } from "./globe/renderer";
 import { CountryInput } from "./ui/CountryInput";
 import { Help } from "./ui/Help";
-import { BellIcon, HelpIcon, MinusIcon, PassportIcon, PlusIcon, TargetIcon, TicketIcon } from "./ui/icons";
+import { HelpIcon, MinusIcon, PassportIcon, PlusIcon, TargetIcon, TicketIcon } from "./ui/icons";
 import { Passport } from "./ui/Passport";
 import { Quiz } from "./ui/Quiz";
 import { Result } from "./ui/Result";
@@ -18,9 +18,6 @@ import { Stamp } from "./ui/Stamp";
 /** An answered question, held on screen for a moment. `path` keeps the map there too, even if the trip has moved on. */
 type Reveal = { kind: "flag" | "capital"; id: string; picked: string; path: string[]; stamp: { complete: boolean; date: string } | null };
 type Notice = { text: string; tone: "bad" | "note" };
-
-/** Name of the Telegram channel that posts each day's trip. The bell stays hidden without one. */
-const CHANNEL = (import.meta.env.VITE_TELEGRAM_CHANNEL ?? "").replace(/^@/, "");
 
 const finePointer = () => matchMedia("(pointer: fine)").matches;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -216,10 +213,9 @@ export function App() {
 
       <header className="top" ref={header}>
         <div className="top-row">
-          <span className="wordmark">Overland</span>
+          <span className="wordmark">Travle</span>
           <nav>
             <button className="icon-button" onClick={() => setSheet("help")} aria-label="How to play"><HelpIcon /></button>
-            {CHANNEL && <a className="icon-button" href={`https://t.me/${CHANNEL}`} target="_blank" rel="noreferrer" aria-label="Daily reminder on Telegram"><BellIcon /></a>}
             <button className="icon-button wide" onClick={() => setSheet("passport")} aria-label={`Passport, ${plural(stamped, "stamp")}`}><PassportIcon />{stamped}</button>
           </nav>
         </div>

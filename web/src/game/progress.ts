@@ -12,6 +12,7 @@ export type Progress = {
 };
 
 export const emptyProgress: Progress = { journey: null, days: {}, stamps: {}, seenIntro: false };
+/** The game's first name. Changing it would erase everyone's saved progress. */
 const KEY = "overland:v1";
 
 export function loadProgress(storage: Pick<Storage, "getItem"> = localStorage): Progress {

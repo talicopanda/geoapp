@@ -1,5 +1,5 @@
 {
-  "name": "overland",
+  "name": "travle",
   "private": true,
   "version": "1.0.0",
   "engines": {
@@ -11,8 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite build && vite preview",
     "test": "vitest run",
-    "data": "tsx scripts/build-data.ts",
-    "remind": "node --env-file=.env --import tsx scripts/send-reminder.ts"
+    "data": "tsx scripts/build-data.ts"
   },
   "dependencies": {
     "@fontsource-variable/gabarito": "^6.0.0",

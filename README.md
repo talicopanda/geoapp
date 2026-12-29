@@ -2,7 +2,7 @@
 
 Geoapp is a daily geography puzzle app centered on country-connection challenges.
 
-**The current app is [Overland](web/README.md), in `web/`.** It is a self-contained mobile web app with Telegram reminders, hosted on GitHub Pages at [travle.scopinho.com](https://travle.scopinho.com). See [ADR 0010](docs/adr/0010-web-app-with-telegram-reminders.md) for why it replaced the native app.
+**The current app is [Travle](web/README.md), in `web/`.** It is a self-contained mobile web app, hosted on GitHub Pages at [travle.scopinho.com](https://travle.scopinho.com). See [ADR 0010](docs/adr/0010-static-web-app.md) for why it replaced the native app.
 
 Everything below describes the earlier Expo app, which is no longer developed.
 
