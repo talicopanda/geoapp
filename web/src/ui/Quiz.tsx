@@ -1,15 +1,15 @@
 import { country, flagUrl } from "../game/countries";
 import { quizOptions } from "../game/quiz";
 
-type Props = { kind: "flag" | "capital"; id: string; seed: string; picked: string | null; onPick: (id: string) => void };
+type Props = { kind: "flag" | "capital"; id: string; seed: string; picked: string | null; arrived: boolean; onPick: (id: string) => void };
 
-export function Quiz({ kind, id, seed, picked, onPick }: Props) {
+export function Quiz({ kind, id, seed, picked, arrived, onPick }: Props) {
   const { name } = country(id);
   const options = quizOptions(kind, id, seed);
   const right = picked === id;
   return (
     <div className="quiz">
-      <h1>{kind === "flag" ? <>Welcome to {name}</> : <>{name}</>}</h1>
+      <h1>{kind === "flag" ? <>{arrived ? "You made it to" : "Welcome to"} {name}</> : <>{name}</>}</h1>
       <p className="lead" aria-live="polite">
         {!picked && (kind === "flag" ? "Which flag is flying?" : "What's the capital?")}
         {picked && right && "That's it."}

@@ -96,8 +96,13 @@ export function answer(journey: Journey, id: string): Journey {
   if (!visit || (journey.phase !== "flag" && journey.phase !== "capital")) throw new Error("No question to answer");
   const visits = [...journey.visits.slice(0, -1), { ...visit, [journey.phase]: id === visit.id }];
   if (journey.phase === "flag") return { ...journey, visits, phase: "capital" };
-  const arrived = visit.id === journey.puzzle.to;
-  return { ...journey, visits, phase: arrived ? "done" : "travel", outcome: arrived ? "arrived" : null };
+  const { to } = journey.puzzle;
+  if (visit.id === to) return { ...journey, visits, phase: "done", outcome: "arrived" };
+  // The destination's name is on screen all along, so typing it would test nothing. Cross straight over.
+  if (areNeighbours(visit.id, to)) {
+    return { ...journey, path: [...journey.path, to], visits: [...visits, { id: to, flag: null, capital: null }], phase: "flag" };
+  }
+  return { ...journey, visits, phase: "travel" };
 }
 
 /** First hint in a country points at the next one on a best route; the second names it. */

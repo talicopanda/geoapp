@@ -2,7 +2,7 @@
 
 Geoapp is now Overland, a static web app in `web/` served by one Cloudflare Worker. The native app needed an API server, store builds and push notification plumbing before anyone could play, and its schedule ran out after 30 days. This supersedes ADRs 0003, 0004, 0005, 0007, 0008 and 0009. ADRs 0001 (UN member states) and 0002 (curated land borders) still apply.
 
-- **Play:** the player travels from country to country instead of building a loose network. Each country entered for the first time asks for its flag, then its capital.
+- **Play:** the player travels from country to country instead of building a loose network. Each country entered for the first time asks for its flag, then its capital. The last crossing is automatic, because the destination's name is already on screen.
 - **Schedule:** 728 generated trips are committed as data and loop, getting longer from Monday to Sunday. Rerunning the generator with new rules changes past days too.
 - **Day boundary:** the trip changes at local midnight, not UTC, so it matches the time a reminder arrives.
 - **Borders:** borders of overseas territory (Spain and Morocco at Ceuta, France and Brazil at French Guiana) don't count, because the globe doesn't make them guessable. The game explains this without a penalty.

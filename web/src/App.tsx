@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { country, flagUrl, shortestRoute } from "./game/countries";
 import { dailyPuzzle, dateKey, practicePuzzle } from "./game/daily";
 import {
-  activeHint, answer, crossingNote, crossings, currentVisit, giveUp, guess, here, overseasNote, startJourney, takeHint, ticketsLeft, TICKETS, type Journey
+  activeHint, answer, crossingNote, crossings, currentVisit, giveUp, guess, here, overseasNote, startJourney, takeHint, ticketsLeft, TICKETS, type Journey, type Visit
 } from "./game/journey";
 import { finishDay, isStamped, loadProgress, saveProgress, stampVisit, streak, type Progress } from "./game/progress";
 import { Globe, type GlobeHandle } from "./globe/Globe";
@@ -16,7 +16,8 @@ import { Reminders } from "./ui/Reminders";
 import { Result } from "./ui/Result";
 import { Stamp } from "./ui/Stamp";
 
-type Reveal = { kind: "flag" | "capital"; id: string; picked: string; stamp: { complete: boolean; date: string } | null };
+/** An answered question, held on screen for a moment. `path` keeps the map there too, even if the trip has moved on. */
+type Reveal = { kind: "flag" | "capital"; id: string; picked: string; path: string[]; stamp: { complete: boolean; date: string } | null };
 type Notice = { text: string; tone: "bad" | "note" };
 
 const finePointer = () => matchMedia("(pointer: fine)").matches;
@@ -110,11 +111,11 @@ export function App() {
   }, []);
 
   /** Saves a changed trip. Practice trips live in memory, but both kinds earn passport stamps. */
-  const update = useCallback((next: Journey, visitDone = false) => {
+  const update = useCallback((next: Journey, finished?: Visit) => {
     if (next.puzzle.number === null) setPractice(next);
     setProgress((old) => {
       let result = next.puzzle.number === null ? old : { ...old, journey: next };
-      if (visitDone) result = stampVisit(result, currentVisit(next));
+      if (finished) result = stampVisit(result, finished);
       return next.phase === "done" ? finishDay(result, next) : result;
     });
   }, []);
@@ -158,11 +159,12 @@ export function App() {
     if (!journey || reveal || (journey.phase !== "flag" && journey.phase !== "capital")) return;
     const kind = journey.phase;
     const next = answer(journey, picked);
-    const visit = currentVisit(next);
-    setNotice(null);
+    const visit = next.visits[journey.visits.length - 1];
+    const note = next.path.length > journey.path.length ? crossingNote(visit.id, here(next)) : undefined;
+    setNotice(note ? { text: note, tone: "note" } : null);
     navigator.vibrate?.(picked === visit.id ? 12 : [20, 60, 20]);
-    setReveal({ kind, id: visit.id, picked, stamp: kind === "capital" ? { complete: !!(visit.flag && visit.capital), date: shortDate(today) } : null });
-    update(next, kind === "capital");
+    setReveal({ kind, id: visit.id, picked, path: journey.path, stamp: kind === "capital" ? { complete: !!(visit.flag && visit.capital), date: shortDate(today) } : null });
+    update(next, kind === "capital" ? visit : undefined);
   };
 
   useEffect(() => {
@@ -182,10 +184,10 @@ export function App() {
   const showResult = journey?.phase === "done" && !reveal;
   const travelling = journey?.phase === "travel" && !reveal;
   const hint = journey && travelling ? activeHint(journey) : undefined;
-  const current = journey ? here(journey) : puzzle.from;
+  const path = reveal?.path ?? journey?.path ?? [puzzle.from];
+  const current = path[path.length - 1];
 
   const scene = useMemo<Scene>(() => {
-    const path = journey?.path ?? [puzzle.from];
     return {
       path,
       current,
@@ -196,7 +198,7 @@ export function App() {
       selected: selected ?? undefined,
       bestRoute: showResult && journey && (journey.outcome === "stranded" || crossings(journey) > journey.par) ? shortestRoute(puzzle.from, puzzle.to)! : undefined
     };
-  }, [journey, puzzle.from, puzzle.to, travelling, hint?.next, selected, showResult, current]);
+  }, [journey, reveal, puzzle.from, puzzle.to, travelling, hint?.next, selected, showResult, current]);
 
   const camera: Camera = !journey
     ? { kind: "trip" }
@@ -230,7 +232,7 @@ export function App() {
         {playing && (
           <div className="trip-bar">
             <span className="trip-goal"><i className="pennant" aria-hidden="true" />{country(puzzle.to).name}</span>
-            <span className="trip-count">{plural(crossings(journey), "crossing")}<small> best {par}</small></span>
+            <span className="trip-count">{plural(path.length - 1, "crossing")}<small> best {par}</small></span>
             <span className="tickets" role="img" aria-label={`${plural(left, "ticket")} left`}>
               {Array.from({ length: TICKETS }, (_, i) => <TicketIcon key={i} used={i >= left} />)}
             </span>
@@ -257,7 +259,7 @@ export function App() {
             <h1 className="route"><span>{country(puzzle.from).name}</span><span className="to"><i className="pennant" aria-hidden="true" />{country(puzzle.to).name}</span></h1>
             <p className="lead">{progress.seenIntro
               ? `It can be done in ${par} border crossings.`
-              : `Travel by land, one border at a time. Name each country you enter, then its flag and capital. The best route takes ${par} crossings.`}</p>
+              : `Travel by land, one border at a time. Name each country on the way, then its flag and capital. The best route takes ${par} crossings.`}</p>
             <div className="actions">
               <button className="button primary" onClick={() => begin(startJourney(puzzle))}>Set off</button>
               <button className="button" onClick={practise}>Practice trip</button>
@@ -265,7 +267,7 @@ export function App() {
           </div>
         )}
 
-        {question && <Quiz key={question.kind + question.id} kind={question.kind} id={question.id} picked={question.picked} seed={puzzle.key} onPick={onPick} />}
+        {question && <Quiz key={question.kind + question.id} kind={question.kind} id={question.id} picked={question.picked} arrived={question.id === puzzle.to} seed={puzzle.key} onPick={onPick} />}
 
         {travelling && journey && (
           <div className="travel">

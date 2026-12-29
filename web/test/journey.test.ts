@@ -7,13 +7,15 @@ import { reachable } from "../src/game/countries";
 
 const puzzle = { key: "2026-12-28", number: 1, from: "pt", to: "it" };
 const go = (j: Journey, id: string) => guess(j, id).journey;
-const enter = (j: Journey, id: string, flag = true, capital = true) => answer(answer(go(j, id), flag ? id : "xx"), capital ? id : "xx");
+const quiz = (j: Journey, id: string, flag = true, capital = true) => answer(answer(j, flag ? id : "xx"), capital ? id : "xx");
+const enter = (j: Journey, id: string, flag = true, capital = true) => quiz(go(j, id), id, flag, capital);
 
 describe("journey", () => {
   it("scores a perfect trip 100", () => {
     let j = startJourney(puzzle);
     expect(j.par).toBe(3);
-    for (const id of ["es", "fr", "it"]) j = enter(j, id);
+    for (const id of ["es", "fr"]) j = enter(j, id);
+    j = quiz(j, "it");
     expect(j.outcome).toBe("arrived");
     expect(score(j).total).toBe(100);
     expect(rank(j)).toBe("Flawless");
@@ -28,6 +30,13 @@ describe("journey", () => {
     j = answer(j, "es");
     expect(j.phase).toBe("travel");
     expect(j.visits).toEqual([{ id: "es", flag: false, capital: true }]);
+  });
+
+  it("crosses the last border for you, then asks about the destination", () => {
+    const j = enter(enter(startJourney(puzzle), "es"), "fr");
+    expect(j).toMatchObject({ path: ["pt", "es", "fr", "it"], phase: "flag", outcome: null });
+    expect(j.visits.at(-1)).toEqual({ id: "it", flag: null, capital: null });
+    expect(quiz(j, "it").outcome).toBe("arrived");
   });
 
   it("lets you backtrack without a second quiz, at the cost of a crossing", () => {
@@ -68,14 +77,13 @@ describe("journey", () => {
   it("never rewards giving up over arriving", () => {
     const partial = enter(startJourney(puzzle), "es");
     const quit = score(giveUp(partial)).total;
-    let arrived = partial;
-    for (const id of ["fr", "it"]) arrived = enter(arrived, id, false, false);
+    const arrived = quiz(enter(partial, "fr", false, false), "it", false, false);
     expect(quit).toBeLessThan(score(arrived).total);
   });
 
   it("shares a result without naming the route", () => {
     let j = startJourney(puzzle);
-    j = enter(enter(enter(j, "es"), "fr", false), "it", false, false);
+    j = quiz(enter(enter(j, "es"), "fr", false), "it", false, false);
     const text = shareText(j, "https://example.com");
     expect(text).toContain("🟩🟨🟥");
     expect(text).not.toMatch(/Spain|France/);
