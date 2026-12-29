@@ -7,7 +7,7 @@ export function reminderPost(channel: string, url: string, timeZone: string, now
   return {
     chat_id: channel.startsWith("@") ? channel : `@${channel}`,
     text: [
-      `🧭 Overland #${number}`,
+      `🧭 Travle #${number}`,
       `${country(from).name} → ${country(to).name}`,
       `Can you make it in ${crossingsBetween(from, to)} border crossings?`
     ].join("\n"),

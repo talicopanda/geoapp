@@ -216,7 +216,7 @@ export function App() {
 
       <header className="top" ref={header}>
         <div className="top-row">
-          <span className="wordmark">Overland</span>
+          <span className="wordmark">Travle</span>
           <nav>
             <button className="icon-button" onClick={() => setSheet("help")} aria-label="How to play"><HelpIcon /></button>
             {CHANNEL && <a className="icon-button" href={`https://t.me/${CHANNEL}`} target="_blank" rel="noreferrer" aria-label="Daily reminder on Telegram"><BellIcon /></a>}
