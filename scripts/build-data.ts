@@ -1,15 +1,13 @@
 /**
- * Builds every static data file the game needs. Run with `npm run data`.
- * Output is committed, so this only needs re-running when the rules below change.
- *
- * Changing puzzle rules reshuffles the schedule, including days already played.
+ * Builds the country, border, map and flag files. Run with `npm run data` after changing the corrections below.
+ * Output is committed. The schedule is separate (see scripts/routes.ts) and is never touched here, but a border
+ * change can break a scheduled route, so run `npm test` afterwards.
  */
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { geoArea, geoCentroid, geoDistance } from "d3-geo";
 import type { MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
-import { mulberry32 } from "../src/game/random";
 
 const require = createRequire(import.meta.url);
 
@@ -96,59 +94,11 @@ const countries = source.map((c) => {
     .sort();
   return { id, name, capital: CAPITALS[c.cca3] ?? c.capital[0], aliases, region: c.region, subregion: c.subregion, area: c.area, borders, ...(frame(id) ?? { at: [0, 0] as [number, number], span: 1 }) };
 });
-const byId = new Map(countries.map((c) => [c.id, c]));
-
-// --- Schedule ------------------------------------------------------------------
-function distances(from: string): Map<string, number> {
-  const seen = new Map([[from, 0]]);
-  const queue = [from];
-  for (const id of queue) for (const next of byId.get(id)!.borders) if (!seen.has(next)) { seen.set(next, seen.get(id)! + 1); queue.push(next); }
-  return seen;
-}
-const reach = new Map(countries.map((c) => [c.id, distances(c.id)]));
-const mainland = countries.filter((c) => reach.get(c.id)!.size > 10);
-
-/** Crossings by weekday, Monday first: an easy start building to a long Sunday trip. */
-const LENGTHS = [[3], [3], [4], [4], [5], [5, 6], [6, 7]];
-const WEEKS = 104;
-/** Mondays and Tuesdays start and end somewhere most people can picture. */
-const FAMILIAR = new Set("ar at be br ca ch cl cn co cz de dk eg es fi fr gb gr hr hu ie il in iq ir it jo ke kr ma mx ng nl no np pe pk pl pt ro rs ru sa se sy th tr tz ua us ve vn za".split(" "));
-const random = mulberry32(20261228);
-const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
-const endpoints = mainland.filter((c) => c.area > 5000);
-const usedPairs = new Map<string, number>();
-const schedule: [string, string][] = [];
-const recent: string[] = [];
-
-for (let day = 0; day < WEEKS * 7; day++) {
-  const length = pick(LENGTHS[day % 7]);
-  const gentle = day % 7 < 2;
-  let chosen: [string, string] | null = null;
-  for (let attempt = 0; attempt < 20000 && !chosen; attempt++) {
-    const from = pick(endpoints);
-    const to = pick(endpoints);
-    const pair = [from.id, to.id].sort().join("-");
-    if (reach.get(from.id)!.get(to.id) !== length || day - (usedPairs.get(pair) ?? -Infinity) < 180) continue;
-    if (recent.includes(from.id) || recent.includes(to.id)) continue;
-    if (gentle && !(FAMILIAR.has(from.id) && FAMILIAR.has(to.id))) continue;
-    const previous = schedule.at(-1);
-    if (previous && byId.get(previous[0])!.region === from.region) continue;
-    chosen = [from.id, to.id];
-    usedPairs.set(pair, day);
-  }
-  if (!chosen) throw new Error(`No puzzle found for day ${day}`);
-  schedule.push(chosen);
-  recent.push(...chosen);
-  if (recent.length > 28) recent.splice(0, recent.length - 28);
-}
-
 writeFileSync("src/data/countries.json", `[\n${countries.map((c) => JSON.stringify(c)).join(",\n")}\n]\n`);
-writeFileSync("src/data/schedule.json", `[\n${schedule.map((p) => JSON.stringify(p)).join(",\n")}\n]\n`);
 
 // --- Flags ---------------------------------------------------------------------
 rmSync("public/flags", { recursive: true, force: true });
 mkdirSync("public/flags", { recursive: true });
 for (const c of countries) copyFileSync(require.resolve(`flag-icons/flags/4x3/${c.id}.svg`), `public/flags/${c.id}.svg`);
 
-console.log(`${countries.length} countries, ${mainland.length} reachable by land, ${schedule.length} puzzles`);
-console.log(schedule.slice(0, 14).map(([a, b]) => `${byId.get(a)!.name} → ${byId.get(b)!.name}`).join("\n"));
+console.log(`${countries.length} countries written. Now run npm test to check the schedule still works.`);

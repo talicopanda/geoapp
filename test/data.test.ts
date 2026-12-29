@@ -1,10 +1,13 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { generateRoutes, routeProblem, type Route } from "../scripts/schedule";
 import schedule from "../src/data/schedule.json";
 import world from "../src/data/world.json";
+import { dateOfIndex } from "../src/game/daily";
+import { mulberry32 } from "../src/game/random";
 import { geoArea, geoDistance } from "d3-geo";
 import { gridLines, readLand, type WorldTopology } from "../src/globe/land";
-import { countries, country, crossingsBetween, matchesExactly, reachable, searchCountries, shortestRoute } from "../src/game/countries";
+import { countries, country, matchesExactly, reachable, searchCountries } from "../src/game/countries";
 
 describe("country data", () => {
   it("covers the 193 UN members, each with a capital and a flag", () => {
@@ -55,13 +58,23 @@ describe("simplified coastlines", () => {
 });
 
 describe("schedule", () => {
-  it("holds 104 weeks of solvable trips that get longer through the week", () => {
-    expect(schedule).toHaveLength(728);
-    const allowed = [[3], [3], [4], [4], [5], [5, 6], [6, 7]];
-    schedule.forEach(([from, to], day) => {
-      expect(shortestRoute(from, to), `day ${day}`).not.toBeNull();
-      expect(allowed[day % 7], `day ${day}`).toContain(crossingsBetween(from, to));
-    });
+  it("is made of whole weeks, with every route right for its weekday", () => {
+    expect(schedule.length % 7).toBe(0);
+    schedule.forEach((route, day) => expect(routeProblem(route as Route, day), `${dateOfIndex(day)} ${route}`).toBeNull());
+  });
+
+  it("explains what's wrong with a route", () => {
+    expect(routeProblem(["no", "tr"], 0)).toBeNull();
+    expect(routeProblem(["no", "tr"], 6)).toContain("a Sunday needs 6 or 7");
+    expect(routeProblem(["fr", "es"], 0)).toContain("next door");
+    expect(routeProblem(["fr", "jp"], 0)).toContain("Japan can't be reached");
+    expect(routeProblem(["fr", "br"], 0)).toContain("no land route");
+  });
+
+  it("can be extended with new weeks that follow the same rules", () => {
+    const added = generateRoutes(schedule as Route[], 14, mulberry32(1));
+    expect(added).toHaveLength(14);
+    added.forEach((route, i) => expect(routeProblem(route, schedule.length + i)).toBeNull());
   });
 });
 

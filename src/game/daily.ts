@@ -12,6 +12,8 @@ export function dateKey(now = new Date(), timeZone?: string): string {
 
 export const dayIndex = (key: string) => Math.round((Date.parse(`${key}T00:00:00Z`) - FIRST_DAY) / DAY);
 
+export const dateOfIndex = (index: number) => new Date(FIRST_DAY + index * DAY).toISOString().slice(0, 10);
+
 /** The puzzle for a date. The schedule loops, so there is always one. */
 export function dailyPuzzle(key: string): Puzzle {
   const index = dayIndex(key);
