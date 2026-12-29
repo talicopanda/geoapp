@@ -5,9 +5,9 @@ import { shareResult } from "../share";
 import { ShareIcon } from "./icons";
 import { Stamp } from "./Stamp";
 
-type Props = { journey: Journey; streak: number; date: string; onPractice: () => void; onHome: (() => void) | null };
+type Props = { journey: Journey; streak: number; date: string; onPractice: () => void; onPast: (() => void) | null; onHome: (() => void) | null };
 
-export function Result({ journey, streak, date, onPractice, onHome }: Props) {
+export function Result({ journey, streak, date, onPractice, onPast, onHome }: Props) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState<string | null>(null);
   const { total, route, knowledge, penalty, correct, asked } = score(journey);
@@ -29,6 +29,9 @@ export function Result({ journey, streak, date, onPractice, onHome }: Props) {
 
   return (
     <div className="result">
+      {onHome && puzzle.number !== null && (
+        <p className="kicker">Past trip #{puzzle.number}<span>{new Date(`${puzzle.key}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</span></p>
+      )}
       <div className="score-row">
         <div>
           <h1>{rank(journey)}</h1>
@@ -61,7 +64,7 @@ export function Result({ journey, streak, date, onPractice, onHome }: Props) {
         <div><dt>Route</dt><dd>{route} of 40</dd></div>
         <div><dt>Flags and capitals{asked > 0 && `, ${correct} of ${asked} right`}</dt><dd>{knowledge} of 60</dd></div>
         {penalty > 0 && <div><dt>Wrong borders and hints</dt><dd>−{penalty}</dd></div>}
-        {streak > 1 && puzzle.number !== null && <div><dt>Streak</dt><dd>{streak} days</dd></div>}
+        {streak > 1 && <div><dt>Streak</dt><dd>{streak} days</dd></div>}
       </dl>
 
       {(!arrived || taken > par) && (
@@ -85,9 +88,13 @@ export function Result({ journey, streak, date, onPractice, onHome }: Props) {
         </section>
       )}
 
-      {onHome
-        ? <button className="text-button" onClick={onHome}>Back to today's trip</button>
-        : <p className="quiet">The next daily trip leaves at midnight.</p>}
+      {!onHome && <p className="quiet">The next daily trip leaves at midnight.</p>}
+      {(onHome || onPast) && (
+        <div className="minor-actions">
+          {onHome && <button className="text-button" onClick={onHome}>Back to today's trip</button>}
+          {onPast && <button className="text-button" onClick={onPast}>Past trips</button>}
+        </div>
+      )}
     </div>
   );
 }

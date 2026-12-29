@@ -21,6 +21,7 @@ Before finishing, run `npm test` and `npm run build`. The build also checks type
 | `src/ui` | One component per screen or panel |
 | `src/App.tsx` | Holds all state and decides what the globe and panel show |
 | `src/share.ts` | Share menu, with copying as a fallback |
+| `src/update.ts` | Notices a new version when a player returns, so the page can reload |
 | `src/data` | Generated files, plus the schedule |
 | `scripts` | `build-data.ts` makes the data, `routes.ts` changes the schedule, `schedule.ts` holds its rules |
 
@@ -30,6 +31,8 @@ A trip is a `Journey` that moves through phases: `travel` → `flag` → `capita
 
 - **Spoilers.** The destination's flag and capital are questions. Don't show them on the home screen, the map, or in shared text.
 - **Saved progress.** It lives in `localStorage` under `overland:v1`, the game's first name. Renaming the key erases everyone's streaks and stamps. If you change the shape of `Progress` or `Journey`, keep old saves loading.
+- **Streaks.** `Progress.days` holds only trips finished on the day. Past trips go in `Progress.late`, so nobody can repair a streak afterwards.
+- **Link previews.** Chat apps save the preview image and title for each address. If you change the image, give the file a new name. Shared links end in the trip number for the same reason.
 - **Straight lines on the globe.** Curve smoothing is off for speed. Anything drawn needs points no more than `MAX_GAP` degrees apart, or it cuts across the sphere.
 - **Globe colours.** The canvas can't read CSS variables directly. Add new ones to the list in `readColours`, with light and dark values in `styles.css`.
 - **Paths.** Keep them relative, or use `import.meta.env.BASE_URL` as `flagUrl` does. Absolute paths break when the site is served from a subfolder.

@@ -151,5 +151,7 @@ export function shareText(journey: Journey, url: string): string {
     .join("");
   const trip = journey.outcome === "arrived" ? `${crossings(journey)} crossings (best ${par})` : "Stranded on the way";
   const title = puzzle.number ? `Travle #${puzzle.number}` : "Travle practice trip";
-  return [`${title}: ${total}/100`, `${country(puzzle.from).name} → ${country(puzzle.to).name}`, trip, squares, url].filter(Boolean).join("\n");
+  // Chat apps save the preview for each address, so every trip gets its own and always shows a current one.
+  const link = `${url}?${puzzle.number ?? "practice"}`;
+  return [`${title}: ${total}/100`, `${country(puzzle.from).name} → ${country(puzzle.to).name}`, trip, squares, link].filter(Boolean).join("\n");
 }

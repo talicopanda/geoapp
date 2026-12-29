@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { country, flagUrl, shortestRoute } from "./game/countries";
-import { dailyPuzzle, dateKey, practicePuzzle } from "./game/daily";
+import { dailyPuzzle, dateKey, dayIndex, practicePuzzle } from "./game/daily";
 import {
   activeHint, answer, crossingNote, crossings, currentVisit, giveUp, guess, here, overseasNote, startJourney, takeHint, ticketsLeft, TICKETS, type Journey, type Visit
 } from "./game/journey";
-import { finishDay, isStamped, loadProgress, saveProgress, stampVisit, streak, type Progress } from "./game/progress";
+import { finishTrip, isStamped, loadProgress, saveProgress, stampVisit, streak, type Progress } from "./game/progress";
 import { Globe, type GlobeHandle } from "./globe/Globe";
 import type { Camera, Inset, Scene } from "./globe/renderer";
 import { CountryInput } from "./ui/CountryInput";
 import { Help } from "./ui/Help";
 import { HelpIcon, MinusIcon, PassportIcon, PlusIcon, TargetIcon, TicketIcon } from "./ui/icons";
 import { Passport } from "./ui/Passport";
+import { PastTrips } from "./ui/PastTrips";
 import { Quiz } from "./ui/Quiz";
 import { Result } from "./ui/Result";
 import { Stamp } from "./ui/Stamp";
+import { hasUpdate } from "./update";
 
 /** An answered question, held on screen for a moment. `path` keeps the map there too, even if the trip has moved on. */
 type Reveal = { kind: "flag" | "capital"; id: string; picked: string; path: string[]; stamp: { complete: boolean; date: string } | null };
@@ -49,12 +51,13 @@ function useViewport(ref: React.RefObject<HTMLElement | null>) {
 export function App() {
   const [today, setToday] = useState(dateKey);
   const [progress, setProgress] = useState<Progress>(loadProgress);
-  const [practice, setPractice] = useState<Journey | null>(null);
+  /** A practice or past trip, played instead of today's. Kept in memory only. */
+  const [extra, setExtra] = useState<Journey | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lookAt, setLookAt] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"passport" | "help" | null>(null);
+  const [sheet, setSheet] = useState<"passport" | "past" | "help" | null>(null);
   const [moved, setMoved] = useState(false);
   const [inset, setInset] = useState<Inset>({ top: 0, right: 0, bottom: 0, left: 0 });
 
@@ -66,7 +69,7 @@ export function App() {
   useViewport(root);
 
   const daily = progress.journey?.puzzle.key === today ? progress.journey : null;
-  const journey = practice ?? daily;
+  const journey = extra ?? daily;
   const playing = !!journey && journey.phase !== "done";
   const puzzle = journey?.puzzle ?? dailyPuzzle(today);
 
@@ -85,6 +88,20 @@ export function App() {
     };
   }, [playing]);
 
+  const idle = !playing && !extra && !sheet;
+  useEffect(() => {
+    if (!idle) return;
+    let stopped = false;
+    const check = async () => {
+      if (!document.hidden && (await hasUpdate()) && !stopped) location.reload();
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [idle]);
+
   useLayoutEffect(() => {
     const measure = () => {
       const box = panel.current!.getBoundingClientRect();
@@ -101,15 +118,16 @@ export function App() {
     return () => observer.disconnect();
   }, []);
 
-  /** Saves a changed trip. Practice trips live in memory, but both kinds earn passport stamps. */
+  /** Saves a changed trip. Every kind earns passport stamps. */
   const update = useCallback((next: Journey, finished?: Visit) => {
-    if (next.puzzle.number === null) setPractice(next);
+    const isDaily = next.puzzle.key === today;
+    if (!isDaily) setExtra(next);
     setProgress((old) => {
-      let result = next.puzzle.number === null ? old : { ...old, journey: next };
+      let result = isDaily ? { ...old, journey: next } : old;
       if (finished) result = stampVisit(result, finished);
-      return next.phase === "done" ? finishDay(result, next) : result;
+      return next.phase === "done" ? finishTrip(result, next, today) : result;
     });
-  }, []);
+  }, [today]);
 
   const clearFeedback = () => {
     setNotice(null);
@@ -205,6 +223,7 @@ export function App() {
   const days = streak(progress.days, today);
   const stamped = Object.values(progress.stamps).filter(isStamped).length;
   const practise = () => begin(startJourney(practicePuzzle()));
+  const openPast = dayIndex(today) > 0 ? () => setSheet("past") : null;
 
   return (
     <div className="app" ref={root}>
@@ -254,6 +273,7 @@ export function App() {
               <button className="button primary" onClick={() => begin(startJourney(puzzle))}>Set off</button>
               <button className="button" onClick={practise}>Practice trip</button>
             </div>
+            {openPast && <button className="text-button" onClick={openPast}>Past trips</button>}
           </div>
         )}
 
@@ -285,11 +305,12 @@ export function App() {
         )}
 
         {showResult && journey && (
-          <Result journey={journey} streak={days} date={shortDate(today)} onPractice={practise} onHome={practice ? () => { clearFeedback(); setPractice(null); } : null} />
+          <Result journey={journey} streak={extra ? 0 : days} date={shortDate(today)} onPractice={practise} onPast={openPast} onHome={extra ? () => { clearFeedback(); setExtra(null); } : null} />
         )}
       </main>
 
       {sheet === "passport" && <Passport progress={progress} today={today} onClose={() => setSheet(null)} />}
+      {sheet === "past" && <PastTrips progress={progress} today={today} onClose={() => setSheet(null)} onPlay={(past) => { setSheet(null); begin(startJourney(past)); }} />}
       {sheet === "help" && <Help onClose={() => setSheet(null)} />}
     </div>
   );
