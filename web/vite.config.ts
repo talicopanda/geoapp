@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": "http://localhost:8787" } },
+  // Relative paths work both at a custom domain and under github.io/geoapp.
+  base: "./",
   test: { include: ["test/**/*.test.ts"] }
 });

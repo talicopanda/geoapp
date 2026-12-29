@@ -12,13 +12,15 @@ import { Help } from "./ui/Help";
 import { BellIcon, HelpIcon, MinusIcon, PassportIcon, PlusIcon, TargetIcon, TicketIcon } from "./ui/icons";
 import { Passport } from "./ui/Passport";
 import { Quiz } from "./ui/Quiz";
-import { Reminders } from "./ui/Reminders";
 import { Result } from "./ui/Result";
 import { Stamp } from "./ui/Stamp";
 
 /** An answered question, held on screen for a moment. `path` keeps the map there too, even if the trip has moved on. */
 type Reveal = { kind: "flag" | "capital"; id: string; picked: string; path: string[]; stamp: { complete: boolean; date: string } | null };
 type Notice = { text: string; tone: "bad" | "note" };
+
+/** Name of the Telegram channel that posts each day's trip. The bell stays hidden without one. */
+const CHANNEL = (import.meta.env.VITE_TELEGRAM_CHANNEL ?? "").replace(/^@/, "");
 
 const finePointer = () => matchMedia("(pointer: fine)").matches;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -55,8 +57,7 @@ export function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lookAt, setLookAt] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"passport" | "reminders" | "help" | null>(null);
-  const [bot, setBot] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<"passport" | "help" | null>(null);
   const [moved, setMoved] = useState(false);
   const [inset, setInset] = useState<Inset>({ top: 0, right: 0, bottom: 0, left: 0 });
 
@@ -86,13 +87,6 @@ export function App() {
       clearInterval(timer);
     };
   }, [playing]);
-
-  useEffect(() => {
-    fetch("/api/bot")
-      .then((response) => (response.ok ? (response.json() as Promise<{ username: string | null }>) : null))
-      .then((info) => setBot(info?.username ?? null))
-      .catch(() => setBot(null));
-  }, []);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -225,7 +219,7 @@ export function App() {
           <span className="wordmark">Overland</span>
           <nav>
             <button className="icon-button" onClick={() => setSheet("help")} aria-label="How to play"><HelpIcon /></button>
-            {bot && <button className="icon-button" onClick={() => setSheet("reminders")} aria-label="Daily reminder"><BellIcon /></button>}
+            {CHANNEL && <a className="icon-button" href={`https://t.me/${CHANNEL}`} target="_blank" rel="noreferrer" aria-label="Daily reminder on Telegram"><BellIcon /></a>}
             <button className="icon-button wide" onClick={() => setSheet("passport")} aria-label={`Passport, ${plural(stamped, "stamp")}`}><PassportIcon />{stamped}</button>
           </nav>
         </div>
@@ -301,7 +295,6 @@ export function App() {
 
       {sheet === "passport" && <Passport progress={progress} today={today} onClose={() => setSheet(null)} />}
       {sheet === "help" && <Help onClose={() => setSheet(null)} />}
-      {sheet === "reminders" && bot && <Reminders bot={bot} onClose={() => setSheet(null)} />}
     </div>
   );
 }

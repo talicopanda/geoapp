@@ -17,7 +17,7 @@ export function Result({ journey, streak, date, onPractice, onHome }: Props) {
   const answered = visits.filter((v) => v.capital !== null);
 
   const share = async () => {
-    const text = shareText(journey, location.origin);
+    const text = shareText(journey, location.href.split(/[?#]/)[0]);
     try {
       if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text });
       else {

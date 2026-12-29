@@ -1,8 +1,8 @@
 # Overland
 
-A daily trip across borders. Travel from one country to another by land, naming each country you enter, then its flag and its capital.
+A daily trip across borders. Travel from one country to another by land, naming each country on the way, then its flag and its capital.
 
-It's a static web app plus one small Cloudflare Worker that sends Telegram reminders. Both fit in Cloudflare's free plan.
+It's a static site with no server. Every trip is built in, and the device's date picks today's. Its address is [travle.scopinho.com](https://travle.scopinho.com).
 
 ## Run it
 
@@ -11,41 +11,38 @@ npm install
 npm run dev
 ```
 
-If `npm install` fails with `Cannot read properties of null (reading 'edgesOut')`, that's a bug in npm 11.4. Use `npx npm@latest install`.
+`npm test` runs the tests. `npm run preview` serves the built site.
 
-`npm test` runs the tests. `npm run preview` runs the built app inside the real Worker runtime at http://localhost:8787.
+## Deploy
 
-## Put it online
+Merging to `main` tests, builds and publishes the site to GitHub Pages (`.github/workflows/deploy.yml`).
 
-You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up).
+The address is set in three places: the repo's Pages settings, a DNS `CNAME` record from `travle` to `talicopanda.github.io`, and `.env`.
 
-```sh
-npx wrangler login
-npx wrangler d1 create overland   # copy the database_id it prints into wrangler.jsonc
-npm run deploy
-```
+## Daily reminders on Telegram
 
-The last command prints the app's address. The game works from here, and the reminder button stays hidden until you connect a bot.
+A scheduled action posts each day's trip to a Telegram channel, which anyone can join.
 
-To play it like an app, open the address on a phone and choose **Add to Home Screen**.
-
-For a preview image on shared links, put the address in `.env` and deploy again.
-
-## Turn on Telegram reminders
-
-1. Message [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot`, and copy the token.
-2. Connect it, using your app's address:
+1. In Telegram, create a public channel. Its name is the last part of its `t.me` link.
+2. Message [@BotFather](https://t.me/BotFather), send `/newbot`, and copy the token.
+3. Add the bot to the channel as an administrator that can post messages.
+4. Save both in the repo:
 
    ```sh
-   read -s TELEGRAM_BOT_TOKEN && export TELEGRAM_BOT_TOKEN   # paste the token, press Enter
-   npm run telegram -- https://overland.YOUR-NAME.workers.dev
+   gh secret set TELEGRAM_BOT_TOKEN                  # paste the token when asked
+   gh variable set TELEGRAM_CHANNEL --body YOUR_CHANNEL
    ```
 
-3. Open the app, tap the bell, pick a time, and press **Start** in Telegram.
+5. Post now to test it, and redeploy so the bell appears in the app:
 
-The bell can take a minute to appear. Anyone with the link can subscribe the same way. The bot also answers `/time 8` and `/stop`.
+   ```sh
+   gh workflow run reminder.yml
+   gh workflow run deploy.yml
+   ```
 
-Reminders go out in batches of 40 every five minutes, so up to 480 people can share the same hour before some arrive late.
+It posts at about 8 am Vancouver time. To change that, edit the time (in UTC) and `REMINDER_TIME_ZONE` in `.github/workflows/reminder.yml`.
+
+GitHub pauses scheduled actions in public repos after 60 days without activity. To resume, run `gh workflow enable reminder.yml`.
 
 ## Where things are
 
@@ -54,8 +51,8 @@ Reminders go out in batches of 40 every five minutes, so up to 480 people can sh
 | `src/game` | Rules, scoring, schedule and saved progress. No UI |
 | `src/globe` | The canvas globe |
 | `src/ui`, `src/App.tsx` | Screens |
-| `worker` | Telegram bot and reminder timer |
 | `scripts/build-data.ts` | Generates `src/data` and `public/flags` (`npm run data`) |
+| `scripts/send-reminder.ts` | Posts to the Telegram channel |
 
 Changing the puzzle rules in `build-data.ts` reshuffles every day, including past ones.
 

@@ -26,7 +26,7 @@ export function country(id: string): Country {
 
 export const areNeighbours = (a: string, b: string) => country(a).borders.includes(b);
 
-export const flagUrl = (id: string) => `/flags/${id}.svg`;
+export const flagUrl = (id: string) => `${import.meta.env.BASE_URL}flags/${id}.svg`;
 
 /** Shortest land route including both ends, or null when none exists. */
 export function shortestRoute(from: string, to: string): string[] | null {
