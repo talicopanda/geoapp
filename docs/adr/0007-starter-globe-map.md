@@ -1,3 +1,0 @@
-# Build Route Maps Around a Starter Globe
-
-Geoapp should make the route map an interactive 3D globe from the beginning rather than treating a flat SVG map as the long-term foundation. The globe is central to the product feel of a mobile-first geography puzzle, and starting with it avoids baking core interaction, hint, and route-feedback assumptions into a flat-map implementation that would later be replaced. Early scope stays intentionally sparse: an ocean sphere automatically centered on the start and destination countries, with only start, destination, guesses, and hinted countries with bundled real Country Shapes visible; no fake country geometry, cinematic effects, full atlas browsing, or advanced camera choreography.

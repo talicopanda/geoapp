@@ -1,14 +1,8 @@
 {
-  "files": [],
   "compilerOptions": {
-    "strict": true,
-    "skipLibCheck": true
+    "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext", "moduleResolution": "bundler",
+    "jsx": "react-jsx", "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "skipLibCheck": true,
+    "resolveJsonModule": true, "noEmit": true, "types": ["vite/client", "node"]
   },
-  "references": [
-    { "path": "./packages/contracts" },
-    { "path": "./packages/game-data" },
-    { "path": "./packages/game-engine" },
-    { "path": "./apps/api" },
-    { "path": "./apps/mobile" }
-  ]
+  "include": ["src", "scripts/*.ts", "test", "vite.config.ts"]
 }

@@ -1,51 +1,40 @@
-# Geoapp
+# Travle
 
-Geoapp is a daily geography puzzle app centered on country-connection challenges.
+A daily trip across borders. Travel from one country to another by land, naming each country on the way, then its flag and its capital.
 
-**The current app is [Travle](web/README.md), in `web/`.** It is a self-contained mobile web app, hosted on GitHub Pages at [travle.scopinho.com](https://travle.scopinho.com). See [ADR 0010](docs/adr/0010-static-web-app.md) for why it replaced the native app.
+Play it at [travle.scopinho.com](https://travle.scopinho.com). On a phone, choose **Add to Home Screen** to open it like an app.
 
-Everything below describes the earlier Expo app, which is no longer developed.
+It's a static site with no server, accounts or tracking. Every route is built in, the device's date picks today's, and progress stays in the browser.
 
-## Architecture
+## Run it
 
-This PR uses a mobile-first TypeScript workspace:
-
-- `apps/mobile` - Expo React Native app, iOS-first
-- `apps/api` - App Server for Daily Play Packet publication
-- `packages/contracts` - shared API/domain contract types
-- `packages/game-data` - bundled, versioned country data fixture
-- `packages/game-engine` - framework-independent route puzzle logic
-
-## Run locally
-
-Install dependencies:
+Needs Node 22.12 or later.
 
 ```sh
 npm install
+npm run dev
 ```
 
-Start the API server:
+If `npm install` fails with `Cannot read properties of null (reading 'edgesOut')`, that's a bug in npm 11.4. Use `npx npm@latest install`.
 
-```sh
-npm run dev:api
-```
+| Command | What it does |
+|---|---|
+| `npm test` | Runs the tests |
+| `npm run preview` | Builds the site and serves the result |
+| `npm run routes` | Shows the next 14 daily routes. [Also changes them](docs/routes.md) |
+| `npm run data` | Rebuilds the country, map and flag files |
 
-Start the Expo mobile app in another terminal:
+## Deploy
 
-```sh
-npm run dev:mobile
-```
+Merging to `main` tests, builds and publishes the site to GitHub Pages.
 
-The mobile app defaults to `http://127.0.0.1:8787`, which is right for the iOS simulator. For a physical device, set `EXPO_PUBLIC_API_BASE_URL` to your machine's LAN URL before starting Expo.
+To move it to another address, change the custom domain in the repo's Pages settings, the DNS `CNAME` record, and `.env`.
 
-The API dev server listens on `0.0.0.0` by default so physical devices on the same network can reach it. To restrict it to loopback-only, run it with `HOST=127.0.0.1 npm run dev:api`.
+## Learn more
 
-## Test
+- [docs/routes.md](docs/routes.md): change daily routes, add weeks, or correct a country
+- [AGENTS.md](AGENTS.md): how the code fits together, and what to watch out for
+- [CONTEXT.md](CONTEXT.md): what the game's terms mean
+- [docs/adr](docs/adr): why things are the way they are
 
-Run the automated checks:
-
-```sh
-npm run typecheck
-npm test
-npm run build
-```
+Map data is from Natural Earth, country data from [mledoze/countries](https://github.com/mledoze/countries) (ODbL), and flags from [flag-icons](https://github.com/lipis/flag-icons) (MIT).

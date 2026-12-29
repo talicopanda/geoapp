@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dailyPuzzle, dateKey, practicePuzzle } from "../src/game/daily";
+import schedule from "../src/data/schedule.json";
+import { dailyPuzzle, dateKey, dateOfIndex, practicePuzzle } from "../src/game/daily";
 import { activeHint, answer, crossings, giveUp, guess, rank, score, shareText, startJourney, takeHint, ticketsLeft, TICKETS, type Journey } from "../src/game/journey";
 import { emptyProgress, finishDay, isStamped, loadProgress, stampVisit, streak } from "../src/game/progress";
 import { quizOptions } from "../src/game/quiz";
@@ -93,7 +94,8 @@ describe("journey", () => {
 describe("daily", () => {
   it("starts at #1 on launch day and keeps going past the schedule's end", () => {
     expect(dailyPuzzle("2026-12-28").number).toBe(1);
-    expect(dailyPuzzle("2028-12-25")).toMatchObject({ from: dailyPuzzle("2026-12-28").from, number: 729 });
+    const looped = dateOfIndex(schedule.length);
+    expect(dailyPuzzle(looped)).toMatchObject({ from: dailyPuzzle("2026-12-28").from, number: schedule.length + 1 });
     expect(dailyPuzzle("2026-12-01").from).toBeTruthy();
   });
 
