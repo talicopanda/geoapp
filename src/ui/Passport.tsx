@@ -17,7 +17,7 @@ export function Passport({ progress, today, onClose }: { progress: Progress; tod
         <div><dd>{totals.length}</dd><dt>{totals.length === 1 ? "daily trip" : "daily trips"}</dt></div>
         <div><dd>{average ?? "–"}</dd><dt>average score</dt></div>
       </dl>
-      <p className="quiet">Get a country's flag and capital right to stamp it. Practice trips count too.</p>
+      <p className="quiet">Get a country's flag and capital right to stamp it. Practice and past trips count too.</p>
       {REGIONS.map((region) => {
         const list = reachable.filter((c) => c.region === region);
         const visited = list.filter((c) => stamps[c.id]);

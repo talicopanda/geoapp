@@ -16,6 +16,10 @@ _Avoid_: Attempt, game, run
 The trip for the player's local calendar day. Everyone gets the same route on the same date. It counts towards the streak.
 _Avoid_: Daily challenge, UTC puzzle
 
+**Past trip**:
+The daily trip for an earlier date, played later. It earns stamps and keeps its best score, but doesn't change the streak or average.
+_Avoid_: Archive puzzle, replay
+
 **Practice trip**:
 An extra trip on a route picked at random from the schedule, sometimes reversed. It earns stamps but doesn't count towards the streak or average.
 _Avoid_: Free play, bonus trip

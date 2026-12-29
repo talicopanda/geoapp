@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import schedule from "../src/data/schedule.json";
 import { dailyPuzzle, dateKey, dateOfIndex, practicePuzzle } from "../src/game/daily";
 import { activeHint, answer, crossings, giveUp, guess, rank, score, shareText, startJourney, takeHint, ticketsLeft, TICKETS, type Journey } from "../src/game/journey";
-import { emptyProgress, finishDay, isStamped, loadProgress, stampVisit, streak } from "../src/game/progress";
+import { bestScore, emptyProgress, finishTrip, isStamped, loadProgress, stampVisit, streak } from "../src/game/progress";
 import { quizOptions } from "../src/game/quiz";
 import { reachable } from "../src/game/countries";
 
@@ -88,6 +88,7 @@ describe("journey", () => {
     const text = shareText(j, "https://example.com");
     expect(text).toContain("🟩🟨🟥");
     expect(text).not.toMatch(/Spain|France/);
+    expect(text).toContain("https://example.com?1");
   });
 });
 
@@ -133,7 +134,34 @@ describe("progress", () => {
     p = stampVisit(p, { id: "es", flag: false, capital: true });
     expect(isStamped(p.stamps.es)).toBe(true);
     const practice = giveUp(startJourney({ ...puzzle, number: null }));
-    expect(finishDay(p, practice).days).toEqual({});
+    expect(finishTrip(p, practice, puzzle.key)).toEqual(p);
+  });
+
+  it("keeps past trips out of the streak and average, remembering the best score", () => {
+    const later = "2026-12-30";
+    const good = quiz(enter(enter(startJourney(puzzle), "es"), "fr"), "it");
+    const poor = giveUp(startJourney(puzzle));
+    let p = finishTrip(emptyProgress, poor, later);
+    expect(p.late[puzzle.key]).toEqual({ total: 0, arrived: false });
+    p = finishTrip(finishTrip(p, good, later), poor, later);
+    expect(bestScore(p, puzzle.key)).toBe(100);
+    expect(p.days).toEqual({});
+    expect(streak(p.days, "2026-12-29")).toBe(0);
+  });
+
+  it("never lets a replay change the result from the day itself", () => {
+    const onTheDay = finishTrip(emptyProgress, giveUp(startJourney(puzzle)), puzzle.key);
+    const good = quiz(enter(enter(startJourney(puzzle), "es"), "fr"), "it");
+    expect(finishTrip(onTheDay, good, puzzle.key)).toEqual(onTheDay);
+    const replayed = finishTrip(onTheDay, good, "2026-12-29");
+    expect(replayed.days).toEqual(onTheDay.days);
+    expect(bestScore(replayed, puzzle.key)).toBe(100);
+    expect(bestScore(replayed, "2027-01-01")).toBeNull();
+  });
+
+  it("loads progress saved before past trips existed", () => {
+    const saved = { journey: null, days: { "2026-12-28": { total: 90, arrived: true } }, stamps: {}, seenIntro: true };
+    expect(loadProgress({ getItem: () => JSON.stringify(saved) })).toEqual({ ...saved, late: {} });
   });
 
   it("survives corrupt storage", () => expect(loadProgress({ getItem: () => "{oops" })).toEqual(emptyProgress));
