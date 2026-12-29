@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import { dailyPuzzle, dateKey, practicePuzzle } from "../src/game/daily";
+import { activeHint, answer, crossings, giveUp, guess, rank, score, shareText, startJourney, takeHint, ticketsLeft, TICKETS, type Journey } from "../src/game/journey";
+import { emptyProgress, finishDay, isStamped, loadProgress, stampVisit, streak } from "../src/game/progress";
+import { quizOptions } from "../src/game/quiz";
+import { reachable } from "../src/game/countries";
+
+const puzzle = { key: "2026-12-28", number: 1, from: "pt", to: "it" };
+const go = (j: Journey, id: string) => guess(j, id).journey;
+const quiz = (j: Journey, id: string, flag = true, capital = true) => answer(answer(j, flag ? id : "xx"), capital ? id : "xx");
+const enter = (j: Journey, id: string, flag = true, capital = true) => quiz(go(j, id), id, flag, capital);
+
+describe("journey", () => {
+  it("scores a perfect trip 100", () => {
+    let j = startJourney(puzzle);
+    expect(j.par).toBe(3);
+    for (const id of ["es", "fr"]) j = enter(j, id);
+    j = quiz(j, "it");
+    expect(j.outcome).toBe("arrived");
+    expect(score(j).total).toBe(100);
+    expect(rank(j)).toBe("Flawless");
+  });
+
+  it("asks for the flag, then the capital, before moving on", () => {
+    let j = go(startJourney(puzzle), "es");
+    expect(j.phase).toBe("flag");
+    expect(() => guess(j, "fr")).toThrow();
+    j = answer(j, "fr");
+    expect(j.phase).toBe("capital");
+    j = answer(j, "es");
+    expect(j.phase).toBe("travel");
+    expect(j.visits).toEqual([{ id: "es", flag: false, capital: true }]);
+  });
+
+  it("crosses the last border for you, then asks about the destination", () => {
+    const j = enter(enter(startJourney(puzzle), "es"), "fr");
+    expect(j).toMatchObject({ path: ["pt", "es", "fr", "it"], phase: "flag", outcome: null });
+    expect(j.visits.at(-1)).toEqual({ id: "it", flag: null, capital: null });
+    expect(quiz(j, "it").outcome).toBe("arrived");
+  });
+
+  it("lets you backtrack without a second quiz, at the cost of a crossing", () => {
+    const j = enter(startJourney(puzzle), "es");
+    const back = guess(j, "pt");
+    expect(back.result.kind).toBe("returned");
+    expect(back.journey.phase).toBe("travel");
+    expect(crossings(back.journey)).toBe(2);
+    expect(back.journey.visits).toHaveLength(1);
+  });
+
+  it("takes a ticket for a wrong border once, and strands you at zero", () => {
+    let j = startJourney(puzzle);
+    j = go(j, "de");
+    expect(guess(j, "de").result.kind).toBe("repeat");
+    expect(ticketsLeft(go(j, "de"))).toBe(TICKETS - 1);
+    for (const id of ["pl", "cn", "br", "us"]) j = go(j, id);
+    expect(j.outcome).toBe("stranded");
+    expect(score(j).total).toBe(0);
+  });
+
+  it("explains overseas borders without taking a ticket", () => {
+    const { journey, result } = guess(enter(startJourney(puzzle), "es"), "ma");
+    expect(result.kind).toBe("overseas");
+    expect(ticketsLeft(journey)).toBe(TICKETS);
+  });
+
+  it("gives a pointer, then a name, and clears the hint once you move", () => {
+    let j = takeHint(startJourney(puzzle));
+    expect(activeHint(j)).toMatchObject({ next: "es", level: 1 });
+    j = takeHint(takeHint(j));
+    expect(activeHint(j)?.level).toBe(2);
+    j = enter(j, "es");
+    expect(activeHint(j)).toBeUndefined();
+    expect(score(j).penalty).toBe(8);
+  });
+
+  it("never rewards giving up over arriving", () => {
+    const partial = enter(startJourney(puzzle), "es");
+    const quit = score(giveUp(partial)).total;
+    const arrived = quiz(enter(partial, "fr", false, false), "it", false, false);
+    expect(quit).toBeLessThan(score(arrived).total);
+  });
+
+  it("shares a result without naming the route", () => {
+    let j = startJourney(puzzle);
+    j = quiz(enter(enter(j, "es"), "fr", false), "it", false, false);
+    const text = shareText(j, "https://example.com");
+    expect(text).toContain("🟩🟨🟥");
+    expect(text).not.toMatch(/Spain|France/);
+  });
+});
+
+describe("daily", () => {
+  it("starts at #1 on launch day and keeps going past the schedule's end", () => {
+    expect(dailyPuzzle("2026-12-28").number).toBe(1);
+    expect(dailyPuzzle("2028-12-25")).toMatchObject({ from: dailyPuzzle("2026-12-28").from, number: 729 });
+    expect(dailyPuzzle("2026-12-01").from).toBeTruthy();
+  });
+
+  it("uses the local calendar date", () => {
+    const now = new Date("2026-12-29T03:00:00Z");
+    expect(dateKey(now, "America/Denver")).toBe("2026-12-28");
+    expect(dateKey(now, "Asia/Tokyo")).toBe("2026-12-29");
+  });
+
+  it("makes practice trips that don't count as a day", () => expect(practicePuzzle().number).toBeNull());
+});
+
+describe("quiz", () => {
+  it("offers four different answers, one right, the same every time", () => {
+    for (const c of reachable) for (const kind of ["flag", "capital"] as const) {
+      const options = quizOptions(kind, c.id, "seed").map((o) => o.id);
+      expect(new Set(options).size).toBe(4);
+      expect(options).toContain(c.id);
+      expect(quizOptions(kind, c.id, "seed").map((o) => o.id)).toEqual(options);
+    }
+  });
+});
+
+describe("progress", () => {
+  it("keeps a streak alive until today is missed", () => {
+    const done = { total: 80, arrived: true };
+    expect(streak({ "2026-12-27": done, "2026-12-26": done }, "2026-12-28")).toBe(2);
+    expect(streak({ "2026-12-28": done, "2026-12-27": done }, "2026-12-28")).toBe(2);
+    expect(streak({ "2026-12-26": done }, "2026-12-28")).toBe(0);
+  });
+
+  it("completes a stamp across visits and ignores practice days", () => {
+    let p = stampVisit(emptyProgress, { id: "es", flag: true, capital: false });
+    expect(isStamped(p.stamps.es)).toBe(false);
+    p = stampVisit(p, { id: "es", flag: false, capital: true });
+    expect(isStamped(p.stamps.es)).toBe(true);
+    const practice = giveUp(startJourney({ ...puzzle, number: null }));
+    expect(finishDay(p, practice).days).toEqual({});
+  });
+
+  it("survives corrupt storage", () => expect(loadProgress({ getItem: () => "{oops" })).toEqual(emptyProgress));
+});
