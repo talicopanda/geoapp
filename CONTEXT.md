@@ -64,6 +64,18 @@ _Avoid_: Profile, stats page
 Days in a row on which the daily trip was finished, whether or not the player arrived.
 _Avoid_: Win streak
 
+**Game**:
+One of the practice quizzes beside the daily trip: Flags, Capitals and Countries. Each has its own page and saves its own progress. Games don't earn stamps or change the streak.
+_Avoid_: Minigame, drill
+
+**Round**:
+One playthrough of a game. A quiz is ten questions in both directions, and a rush is as many as the player can answer in 60 seconds.
+_Avoid_: Level, session
+
+**Learned**:
+A country answered correctly twice in a row in a game. A miss undoes it, and brings the country back more often.
+_Avoid_: Mastered, completed
+
 **Schedule**:
 The ordered list of routes that decides each day's trip. It repeats when it runs out.
 _Avoid_: Calendar, puzzle bank

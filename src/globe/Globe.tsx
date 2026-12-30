@@ -9,7 +9,7 @@ type Props = {
   camera: Camera;
   inset: Inset;
   label: string;
-  onTap: (id: string | null) => void;
+  onTap: (ids: string[]) => void;
   onMoved: (moved: boolean) => void;
 };
 
@@ -30,7 +30,7 @@ export function Globe({ ref, scene, camera, inset, label, onTap, onMoved }: Prop
   useEffect(() => {
     const element = canvas.current!;
     const renderer = new GlobeRenderer(element, {
-      onTap: (id) => handlers.current.onTap(id),
+      onTap: (ids) => handlers.current.onTap(ids),
       onMoved: (moved) => handlers.current.onMoved(moved)
     });
     globe.current = renderer;

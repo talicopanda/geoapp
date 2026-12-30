@@ -63,5 +63,5 @@ npm test
 ### Other game content
 
 - **Notes on unusual borders**, such as Kaliningrad: `NOTES` in `src/game/journey.ts`
-- **Flags that are easy to mix up**, used as wrong answers: `LOOKALIKES` in `src/game/quiz.ts`
+- **Flags that are easy to mix up**, used as wrong answers: `LOOKALIKES` in `src/game/quiz.ts`. Ones too alike to be fair go in `INDISTINGUISHABLE`
 - **Scoring, tickets and hints**: `src/game/journey.ts`. Update `src/ui/Help.tsx` to match, because it explains the numbers to players.

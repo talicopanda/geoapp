@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { country, flagUrl, shortestRoute } from "./game/countries";
 import { dailyPuzzle, dateKey, dayIndex, practicePuzzle } from "./game/daily";
 import {
@@ -6,10 +6,13 @@ import {
 } from "./game/journey";
 import { finishTrip, isStamped, loadProgress, saveProgress, stampVisit, streak, type Progress } from "./game/progress";
 import { Globe, type GlobeHandle } from "./globe/Globe";
-import type { Camera, Inset, Scene } from "./globe/renderer";
+import type { Camera, Scene } from "./globe/renderer";
 import { CountryInput } from "./ui/CountryInput";
+import { GameLinks } from "./ui/GameLinks";
 import { Help } from "./ui/Help";
-import { HelpIcon, MinusIcon, PassportIcon, PlusIcon, TargetIcon, TicketIcon } from "./ui/icons";
+import { HelpIcon, PassportIcon, TicketIcon } from "./ui/icons";
+import { useInset, useViewport } from "./ui/layout";
+import { MapTools } from "./ui/MapTools";
 import { Passport } from "./ui/Passport";
 import { PastTrips } from "./ui/PastTrips";
 import { Quiz } from "./ui/Quiz";
@@ -25,29 +28,6 @@ const finePointer = () => matchMedia("(pointer: fine)").matches;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const shortDate = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).toUpperCase();
 
-/** Follows the visible area, so the on-screen keyboard shrinks the globe instead of covering the input. */
-function useViewport(ref: React.RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const update = () => {
-      const element = ref.current;
-      if (!element) return;
-      const keyboard = viewport.scale === 1 && window.innerHeight - viewport.height > 120;
-      element.style.height = keyboard ? `${viewport.height}px` : "";
-      element.style.top = keyboard ? `${viewport.offsetTop}px` : "";
-      element.toggleAttribute("data-short", viewport.height < 520);
-    };
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-    };
-  }, []);
-}
-
 export function App() {
   const [today, setToday] = useState(dateKey);
   const [progress, setProgress] = useState<Progress>(loadProgress);
@@ -59,7 +39,6 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"passport" | "past" | "help" | null>(null);
   const [moved, setMoved] = useState(false);
-  const [inset, setInset] = useState<Inset>({ top: 0, right: 0, bottom: 0, left: 0 });
 
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -67,6 +46,7 @@ export function App() {
   const input = useRef<HTMLInputElement>(null);
   const globe = useRef<GlobeHandle>(null);
   useViewport(root);
+  const inset = useInset(root, header, panel);
 
   const daily = progress.journey?.puzzle.key === today ? progress.journey : null;
   const journey = extra ?? daily;
@@ -101,22 +81,6 @@ export function App() {
       document.removeEventListener("visibilitychange", check);
     };
   }, [idle]);
-
-  useLayoutEffect(() => {
-    const measure = () => {
-      const box = panel.current!.getBoundingClientRect();
-      const frame = root.current!.getBoundingClientRect();
-      const top = header.current!.getBoundingClientRect().bottom - frame.top;
-      const beside = matchMedia("(min-width: 860px)").matches;
-      const next = beside
-        ? { top: 24, right: 24, bottom: 24, left: Math.round(box.right - frame.left) }
-        : { top: Math.round(top), right: 0, bottom: Math.round(frame.bottom - box.top), left: 0 };
-      setInset((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
-    };
-    const observer = new ResizeObserver(measure);
-    [panel.current!, header.current!, root.current!].forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
-  }, []);
 
   /** Saves a changed trip. Every kind earns passport stamps. */
   const update = useCallback((next: Journey, finished?: Visit) => {
@@ -183,9 +147,9 @@ export function App() {
     return () => clearTimeout(timer);
   }, [reveal]);
 
-  const onTap = (id: string | null) => {
+  const onTap = (ids: string[]) => {
     if (journey?.phase !== "travel" || reveal) return;
-    const next = id && country(here(journey)).borders.includes(id) ? id : null;
+    const next = ids.find((id) => country(here(journey)).borders.includes(id)) ?? null;
     setSelected(next);
     if (next) input.current?.focus();
   };
@@ -249,11 +213,7 @@ export function App() {
         )}
       </header>
 
-      <div className="map-tools" style={{ bottom: inset.left ? 24 : inset.bottom + 12 }}>
-        {moved && <button className="icon-button" onClick={() => globe.current?.recentre()} aria-label="Recentre map"><TargetIcon /></button>}
-        <button className="icon-button zoom" onClick={() => globe.current?.zoom(1.6)} aria-label="Zoom in"><PlusIcon /></button>
-        <button className="icon-button zoom" onClick={() => globe.current?.zoom(1 / 1.6)} aria-label="Zoom out"><MinusIcon /></button>
-      </div>
+      <MapTools globe={globe} inset={inset} moved={moved} />
 
       {reveal?.stamp && (
         <div className="stamping" style={inset}><Stamp id={reveal.id} date={reveal.stamp.date} complete={reveal.stamp.complete} /></div>
@@ -273,6 +233,7 @@ export function App() {
               <button className="button primary" onClick={() => begin(startJourney(puzzle))}>Set off</button>
               <button className="button" onClick={practise}>Practice trip</button>
             </div>
+            <GameLinks />
             {openPast && <button className="text-button" onClick={openPast}>Past trips</button>}
           </div>
         )}

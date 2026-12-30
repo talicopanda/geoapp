@@ -2,6 +2,7 @@ import { useState } from "react";
 import { country, flagUrl, shortestRoute } from "../game/countries";
 import { crossings, rank, score, shareText, type Journey } from "../game/journey";
 import { shareResult } from "../share";
+import { GameLinks } from "./GameLinks";
 import { ShareIcon } from "./icons";
 import { Stamp } from "./Stamp";
 
@@ -87,6 +88,8 @@ export function Result({ journey, streak, date, onPractice, onPast, onHome }: Pr
           </ul>
         </section>
       )}
+
+      <GameLinks />
 
       {!onHome && <p className="quiet">The next daily trip leaves at midnight.</p>}
       {(onHome || onPast) && (

@@ -1,0 +1,31 @@
+{
+  "id": "/capitals/",
+  "name": "Travle Capitals",
+  "short_name": "Capitals",
+  "description": "Practise the capitals of the world",
+  "start_url": "/capitals/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#d5ecea",
+  "theme_color": "#d5ecea",
+  "icons": [
+    {
+      "src": "icon-capitals-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-capitals-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-capitals-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

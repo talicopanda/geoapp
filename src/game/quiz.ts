@@ -12,10 +12,14 @@ const LOOKALIKES = [
   ["bw", "ee", "gm"], ["ke", "mw", "ss", "ly"], ["cd", "na", "tz", "cg"], ["cz", "ph", "cu", "bs"]
 ];
 
-export function quizOptions(kind: "flag" | "capital", id: string, seed: string): Country[] {
+/** Flags with the same design and nearly the same colours. Offering both would leave two right-looking answers. */
+const INDISTINGUISHABLE = [["id", "mc"], ["ro", "td"]];
+
+export function quizOptions(kind: "flag" | "capital" | "country", id: string, seed: string): Country[] {
   const answer = country(id);
   const random = mulberry32(hashSeed(`${seed}:${kind}:${id}`));
-  const others = countries.filter((c) => c.id !== id);
+  const twins = kind === "flag" ? INDISTINGUISHABLE.filter((pair) => pair.includes(id)).flat() : [];
+  const others = countries.filter((c) => c.id !== id && !twins.includes(c.id));
   const chosen: Country[] = [];
   const add = (pool: Country[], count: number) => {
     for (const c of shuffle(pool, random)) {
