@@ -33,7 +33,7 @@ A trip is a `Journey` that moves through phases: `travel` → `flag` → `capita
 ## Things that break quietly
 
 - **Spoilers.** The destination's flag and capital are questions. Don't show them on the home screen, the map, or in shared text.
-- **Saved progress.** It lives in `localStorage` under `overland:v1`, the game's first name. Renaming the key erases everyone's streaks and stamps. If you change the shape of `Progress` or `Journey`, keep old saves loading.
+- **Saved progress.** It lives in `localStorage` under `overland:v1`, the game's first name. Renaming the key erases everyone's streaks and stamps. Loading checks every part and resets what doesn't fit, so if you change the shape of `Progress`, `Journey` or `Deck`, update `loadProgress`, `isJourney` or `loadDeck` too, and keep old saves loading.
 - **Streaks.** `Progress.days` holds only trips finished on the day. Past trips go in `Progress.late`, so nobody can repair a streak afterwards.
 - **Link previews.** Chat apps save the preview image and title for each address. If you change the image, give the file a new name. Shared links end in the trip number for the same reason.
 - **Straight lines on the globe.** Curve smoothing is off for speed. Anything drawn needs points no more than `MAX_GAP` degrees apart, or it cuts across the sphere.
@@ -41,6 +41,7 @@ A trip is a `Journey` that moves through phases: `travel` → `flag` → `capita
 - **Pages and home screen apps.** Each page has its own title, icons and `.webmanifest`, so it can be saved to a home screen as a separate app. A new page needs all of those, plus an entry in `vite.config.ts` and in `GAMES`.
 - **Practice progress.** Each game saves under its own key, `travle:flags:v1` and so on. On an iPhone, every home screen app has its own storage, separate from Safari.
 - **Paths.** Pages sit at different depths, so relative paths break. Use `import.meta.env.BASE_URL` as `flagUrl` does. `flags/` holds both a page and the flag images, once built.
+- **Content policy.** Built pages may load only the site's own files, with no inline scripts or `style` attributes in the HTML. The list is in `vite.config.ts`. It isn't there in development, so check anything new with `npm run preview`.
 - **Script names.** `update.ts` finds new versions by looking for `assets/index-*.js`. `vite.config.ts` sets that name, so change them together.
 - **Lookalike flags.** Some flags can't be told apart at this size. Add any new pairs to `INDISTINGUISHABLE` in `quiz.ts`, so they're never offered together.
 - **Sharing and copying** only work over https or on localhost, and browsers inside other apps often block them. Keep the fallbacks.

@@ -1,6 +1,7 @@
 import { countries, country, type Country } from "./countries";
 import { quizOptions } from "./quiz";
 import { shuffle } from "./random";
+import { isCount, keepValid, readSaved, writeSaved } from "./saved";
 
 /** Each game is its own page, saved separately, so it can be its own app on a home screen. */
 export const GAMES = ["flags", "capitals", "countries"] as const;
@@ -44,21 +45,19 @@ export type Deck = {
 export const emptyDeck: Deck = { region: "World", runs: {}, best: {} };
 const storageKey = (game: GameId) => `travle:${game}:v1`;
 
-export function loadDeck(game: GameId, storage: Pick<Storage, "getItem"> = localStorage): Deck {
-  try {
-    return { ...emptyDeck, ...JSON.parse(storage.getItem(storageKey(game)) ?? "{}") };
-  } catch {
-    return emptyDeck;
-  }
+/** Resets only the parts that are damaged. */
+export function loadDeck(game: GameId, storage?: Pick<Storage, "getItem">): Deck {
+  const saved = readSaved(storageKey(game), storage);
+  return {
+    ...emptyDeck,
+    ...saved,
+    region: REGIONS.find((region) => region === saved.region) ?? "World",
+    runs: keepValid(saved.runs, isCount),
+    best: keepValid(saved.best, isCount)
+  };
 }
 
-export function saveDeck(game: GameId, deck: Deck, storage: Pick<Storage, "setItem"> = localStorage) {
-  try {
-    storage.setItem(storageKey(game), JSON.stringify(deck));
-  } catch {
-    // Private browsing can refuse storage. The game still works for this visit.
-  }
-}
+export const saveDeck = (game: GameId, deck: Deck, storage?: Pick<Storage, "setItem">) => writeSaved(storageKey(game), deck, storage);
 
 /** Mexico City and the like answer themselves. */
 const givesItselfAway = ({ name, capital }: Country) => name.includes(capital) || capital.includes(name);

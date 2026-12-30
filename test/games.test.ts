@@ -1,7 +1,7 @@
 import { geoDistance } from "d3-geo";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { country, countries } from "../src/game/countries";
-import { emptyDeck, learned, loadDeck, missed, newRound, pool, recordBest, remember, rightCount, sharingArea, viewOf, type Deck, type Round } from "../src/game/games";
+import { emptyDeck, learned, loadDeck, missed, newRound, pool, recordBest, remember, rightCount, saveDeck, sharingArea, viewOf, type Deck, type Round } from "../src/game/games";
 import { quizOptions } from "../src/game/quiz";
 import { mulberry32 } from "../src/game/random";
 
@@ -70,6 +70,40 @@ describe("remembering answers", () => {
   });
 
   it("survives corrupt storage", () => expect(loadDeck("flags", { getItem: () => "{oops" })).toEqual(emptyDeck));
+});
+
+describe("saved practice", () => {
+  const load = (saved: unknown) => loadDeck("flags", { getItem: () => JSON.stringify(saved) });
+  const good: Deck = { region: "Asia", runs: { pe: 0, td: 3 }, best: { "quiz:World": 7, "rush:Asia": 0 } };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("starts empty, and still plays, when the browser blocks storage", () => {
+    // Stubbed first so it's put back afterwards. Then reading it throws, as it does in a browser.
+    vi.stubGlobal("localStorage", undefined);
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get: () => { throw new Error("SecurityError"); } });
+    expect(loadDeck("flags")).toEqual(emptyDeck);
+    expect(() => saveDeck("flags", emptyDeck)).not.toThrow();
+  });
+
+  it("keeps what a player really saves exactly", () => {
+    let saved = "";
+    const round = newRound("flags", "rush", good, mulberry32(6));
+    const deck = recordBest(remember(remember(good, "pe", true), "td", false), play(round, 12));
+    saveDeck("flags", deck, { setItem: (_, value) => { saved = value; } });
+    expect(JSON.stringify(loadDeck("flags", { getItem: () => saved }))).toBe(JSON.stringify(deck));
+  });
+
+  it("resets only the part that's damaged", () => {
+    for (const region of ["Atlantis", "toString", "__proto__", null, 3, ["Asia"]]) expect(load({ ...good, region })).toEqual({ ...good, region: "World" });
+    for (const bad of [null, [], "x", 3]) {
+      expect(load({ ...good, runs: bad })).toEqual({ ...good, runs: {} });
+      expect(load({ ...good, best: bad })).toEqual({ ...good, best: {} });
+      expect(load(bad)).toEqual(emptyDeck);
+    }
+    expect(load({ ...good, runs: { ...good.runs, fr: -1, no: 1.5, jp: "2", br: null } })).toEqual(good);
+    expect(load({ ...good, best: { ...good.best, "quiz:Asia": null, "quiz:Europe": -3 } })).toEqual(good);
+  });
 });
 
 describe("finding countries on the map", () => {
