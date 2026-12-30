@@ -6,8 +6,8 @@ import { DETAIL, gridLines, readLand, type Land, type WorldTopology } from "./la
 export type Scene = {
   /** Countries entered, in order. Colours follow this order. */
   path: string[];
-  current: string;
-  destination: string;
+  current?: string;
+  destination?: string;
   /** Unnamed countries next door, drawn brighter as the available moves. */
   options: string[];
   misses: string[];
@@ -15,9 +15,19 @@ export type Scene = {
   selected?: string;
   /** Best route to compare against once the trip is over. */
   bestRoute?: string[];
+  /** For the practice games: a country to name, the right answer once given, ones to choose from, and ones already learned. */
+  focus?: string;
+  found?: string;
+  targets?: string[];
+  known?: string[];
 };
 
-export type Camera = { kind: "trip" } | { kind: "local" } | { kind: "countries"; ids: string[] };
+export type Camera =
+  | { kind: "trip" }
+  | { kind: "local" }
+  | { kind: "countries"; ids: string[] }
+  | { kind: "view"; at: [number, number]; reach: number }
+  | { kind: "stay" };
 export type Inset = { top: number; right: number; bottom: number; left: number };
 
 type View = { lon: number; lat: number; scale: number; x: number; y: number };
@@ -55,7 +65,7 @@ export class GlobeRenderer {
   private hop: { from: [number, number]; to: [number, number]; start: number } | null = null;
   private spin = { lon: 0, lat: 0 };
   private scene: Scene | null = null;
-  private camera: Camera = { kind: "trip" };
+  private camera: Exclude<Camera, { kind: "stay" }> = { kind: "trip" };
   private moved = false;
   private frame = 0;
   private colours: Record<string, string> = {};
@@ -70,7 +80,7 @@ export class GlobeRenderer {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private events: { onTap: (id: string | null) => void; onMoved: (moved: boolean) => void }
+    private events: { onTap: (ids: string[]) => void; onMoved: (moved: boolean) => void }
   ) {
     this.context = canvas.getContext("2d")!;
     const listen = <K extends keyof HTMLElementEventMap>(type: K, handler: (event: HTMLElementEventMap[K]) => void) => {
@@ -118,11 +128,15 @@ export class GlobeRenderer {
   setScene(scene: Scene, camera: Camera) {
     const before = this.scene;
     this.scene = scene;
-    this.camera = camera;
     const travelled = before && before.path.length < scene.path.length && before.path[0] === scene.path[0];
     if (travelled && !reducedMotion()) {
-      this.hop = { from: country(before.current).at, to: country(scene.current).at, start: performance.now() };
+      this.hop = { from: country(before.current!).at, to: country(scene.current!).at, start: performance.now() };
     } else if (!travelled) this.hop = null;
+    if (camera.kind === "stay") {
+      this.draw();
+      return;
+    }
+    this.camera = camera;
     this.recentre(before ? 1000 : 0);
   }
 
@@ -161,14 +175,16 @@ export class GlobeRenderer {
 
     let centre: [number, number];
     let reach: number;
-    if (camera.kind === "local") {
-      const from = country(scene.current);
+    if (camera.kind === "view") {
+      ({ at: centre, reach } = camera);
+    } else if (camera.kind === "local") {
+      const from = country(scene.current!);
       centre = from.at;
       // Show past the border into each neighbour, without zooming out to fit all of a giant like Russia.
       const nearby = from.borders.map((id) => Math.min(geoDistance(centre, country(id).at) / DEG + 1, from.span + 8));
       reach = clamp(Math.max(from.span + 1, ...nearby), 5, 36);
     } else {
-      const ids = camera.kind === "trip" ? [scene.path[0], scene.destination] : camera.ids;
+      const ids = camera.kind === "trip" ? [scene.path[0], scene.destination!] : camera.ids;
       const points = ids.map((id) => country(id));
       let widest: [number, number, number] = [0, 0, -1];
       points.forEach((a, i) => points.forEach((b, j) => {
@@ -296,10 +312,13 @@ export class GlobeRenderer {
     };
 
     const visited = [...new Set(scene.path)];
+    for (const id of scene.known ?? []) paintCountry(id, colours["--map-2"]);
     for (const id of scene.options) paintCountry(id, colours["--land-near"]);
     for (const id of scene.bestRoute ?? []) if (!visited.includes(id)) paintCountry(id, colours["--best"]);
     for (const id of scene.misses) if (!visited.includes(id)) paintCountry(id, colours["--miss"]);
-    if (!visited.includes(scene.destination)) paintCountry(scene.destination, colours["--accent"]);
+    if (scene.focus) paintCountry(scene.focus, colours["--accent"]);
+    if (scene.found) paintCountry(scene.found, colours["--map-2"]);
+    if (scene.destination && !visited.includes(scene.destination)) paintCountry(scene.destination, colours["--accent"]);
     visited.forEach((id, i) => paintCountry(id, colours[FILLS[i % FILLS.length]]));
     if (scene.hinted) paintCountry(scene.hinted, colours["--hint"], reducedMotion() ? 0.8 : 0.72 + 0.26 * Math.sin(now / 260));
     if (scene.selected) {
@@ -310,10 +329,10 @@ export class GlobeRenderer {
     }
 
     // Tiny countries get a ring so they can be seen and tapped.
-    for (const id of new Set([...visited, ...scene.options, scene.destination, ...(scene.bestRoute ?? [])])) {
-      const size = country(id).span * DEG * view.scale;
-      const at = this.project(country(id).at);
-      if (size > 7 || !at) continue;
+    const ringed = [...visited, ...scene.options, ...scene.misses, ...(scene.bestRoute ?? []), ...(scene.targets ?? []), scene.destination, scene.focus, scene.found];
+    for (const id of new Set(ringed)) {
+      const at = id && this.isTiny(id) && this.project(country(id).at);
+      if (!at) continue;
       c.beginPath();
       c.arc(at[0], at[1], 10, 0, Math.PI * 2);
       c.strokeStyle = colours["--ink"];
@@ -326,6 +345,8 @@ export class GlobeRenderer {
     this.paintDestination();
   }
 
+  private isTiny = (id: string) => country(id).span * DEG * this.view.scale <= 7;
+
   /** Screen position, or null when the point is on the far side. */
   private project(point: [number, number]): [number, number] | null {
     if (geoDistance([this.view.lon, this.view.lat], point) > Math.PI / 2 - 0.02) return null;
@@ -334,7 +355,7 @@ export class GlobeRenderer {
 
   private paintRoute(now: number) {
     const { context: c, scene, colours, hop } = this;
-    if (!scene) return;
+    if (!scene?.path.length) return;
     const progress = hop ? ease(clamp((now - hop.start) / 1000, 0, 1)) : 1;
     c.beginPath();
     let tip: [number, number] = country(scene.path[0]).at;
@@ -373,17 +394,17 @@ export class GlobeRenderer {
     const { context: c, scene, colours } = this;
     if (!scene) return;
     const taken: [number, number, number, number][] = [];
-    const ids = [...new Set([scene.current, scene.destination, ...visited, ...scene.misses, ...(scene.bestRoute ?? [])])];
+    const ids = [...new Set([scene.current, scene.destination, scene.found, ...visited, ...scene.misses, ...(scene.bestRoute ?? [])])].filter((id) => id !== undefined);
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const id of ids) {
       const at = this.project(country(id).at);
       if (!at) continue;
-      const major = id === scene.current || id === scene.destination;
+      const major = id === scene.current || id === scene.destination || id === scene.found;
       c.font = `${major ? 700 : 600} ${major ? 16 : 13}px ${FONT}`;
       const { name } = country(id);
       const half = c.measureText(name).width / 2 + 3;
-      const y = at[1] + (scene.path.includes(id) ? 21 : id === scene.destination ? 14 : 0);
+      const y = at[1] + (scene.path.includes(id) || this.isTiny(id) ? 21 : id === scene.destination ? 14 : 0);
       const box: [number, number, number, number] = [at[0] - half, y - 9, at[0] + half, y + 9];
       if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
       taken.push(box);
@@ -399,7 +420,7 @@ export class GlobeRenderer {
   private paintDestination() {
     const { context: c, scene, view, colours } = this;
     this.badge = null;
-    if (!scene || scene.current === scene.destination) return;
+    if (!scene?.destination || scene.current === scene.destination) return;
     const goal = country(scene.destination);
     const area = this.frameArea;
     const edge = { x: area.width / 2 - 38, y: area.height / 2 - 30 };
@@ -510,7 +531,7 @@ export class GlobeRenderer {
     const { tapped, badge } = this;
     this.tapped = null;
     if (!tapped) return;
-    if (badge && this.scene && Math.hypot(tapped.x - badge.x, tapped.y - badge.y) < 28) {
+    if (badge && this.scene?.current && this.scene.destination && Math.hypot(tapped.x - badge.x, tapped.y - badge.y) < 28) {
       this.setMoved(true);
       const { camera } = this;
       this.camera = { kind: "countries", ids: [this.scene.current, this.scene.destination] };
@@ -527,15 +548,18 @@ export class GlobeRenderer {
     this.draw();
   };
 
-  private hit(x: number, y: number): string | null {
+  /** What a tap could mean, best guess first: a tiny country close by, then the one under the finger. */
+  private hit(x: number, y: number): string[] {
     const point = this.projection.invert?.([x, y]);
-    if (!point || Math.hypot(x - this.view.x, y - this.view.y) > this.view.scale) return null;
-    const small = this.scene?.options.find((id) => {
-      const at = this.project(country(id).at);
-      return at && country(id).span * DEG * this.view.scale < 16 && Math.hypot(at[0] - x, at[1] - y) < 18;
-    });
-    if (small) return small;
-    return this.land.find((p) => p.id && geoDistance(p.centre, point) <= p.radius && geoContains(p.shape, point))?.id ?? null;
+    if (!point || Math.hypot(x - this.view.x, y - this.view.y) > this.view.scale) return [];
+    const under = this.land.find((p) => p.id && geoDistance(p.centre, point) <= p.radius && geoContains(p.shape, point))?.id;
+    let near: string | undefined;
+    let closest = under ? 15 : 24;
+    for (const id of this.scene?.targets ?? this.scene?.options ?? []) {
+      const at = country(id).span * DEG * this.view.scale < 16 && this.project(country(id).at);
+      const distance = at ? Math.hypot(at[0] - x, at[1] - y) : Infinity;
+      if (distance < closest) [near, closest] = [id, distance];
+    }
+    return [...new Set([near, under])].filter((id) => id !== undefined);
   }
 }
-

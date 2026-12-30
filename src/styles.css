@@ -87,7 +87,7 @@ ul, ol, dl { padding: 0; list-style: none; }
 /* Header */
 .top { position: absolute; inset: 0 0 auto; padding: max(12px, env(safe-area-inset-top)) 16px 0; pointer-events: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .top > * { pointer-events: auto; }
-.top-row { display: flex; align-items: center; justify-content: space-between; }
+.top-row { min-height: 44px; display: flex; align-items: center; justify-content: space-between; }
 .wordmark { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
 nav { display: flex; gap: 8px; }
 .icon-button { min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 22px; background: var(--panel); box-shadow: 0 1px 6px rgb(15 54 64 / 0.12); font-weight: 600; color: var(--ink); }
@@ -155,6 +155,31 @@ nav { display: flex; gap: 8px; }
 .stamping .stamp { width: min(72%, 260px); filter: drop-shadow(0 4px 14px rgb(15 54 64 / 0.25)); }
 .stamping .stamp > g:first-child > :first-child { fill: var(--panel); }
 .stamping .stamp.partial { opacity: 1; color: var(--soft); }
+
+/* Practice games */
+.game-links { flex-wrap: wrap; }
+.game-links a { flex: 1; min-height: 44px; padding: 0 12px; display: grid; place-items: center; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
+a.wordmark { color: inherit; text-decoration: none; }
+.game-title { font-size: clamp(2.1rem, 10vw, 2.8rem); font-weight: 800; letter-spacing: -0.025em; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--well); font-weight: 600; }
+.chips button[aria-pressed="true"] { background: var(--map-1); color: #0f3640; }
+.button.play { flex-direction: column; gap: 0; min-height: 64px; line-height: 1.25; }
+.button.play small { font-size: 0.85rem; font-weight: 500; opacity: 0.8; }
+.big-flag { justify-self: center; height: clamp(84px, 16dvh, 150px); aspect-ratio: 4 / 3; margin-bottom: 10px; border-radius: 9px; box-shadow: 0 0 0 1px var(--line); }
+.next { margin-top: 12px; }
+.quiz > .text-button { justify-self: start; margin-bottom: -6px; }
+.rush h1 { min-height: 2.24em; display: flex; align-items: center; }
+.rush .options { margin-top: 0; }
+.dots { flex: 1; display: flex; justify-content: space-between; align-items: center; height: 19px; }
+.dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--line); transition: background 0.2s; }
+.dots .now { box-shadow: 0 0 0 2.5px var(--ink); }
+.dots .right { background: var(--good); }
+.dots .wrong { background: var(--accent); }
+.clock { min-width: 2.4em; font-variant-numeric: tabular-nums; }
+.clock.low { color: var(--accent-text); }
+.clock-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; }
+.clock-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 1s linear; }
 
 /* Stamps */
 .stamp { display: block; }
@@ -244,7 +269,7 @@ nav { display: flex; gap: 8px; }
   .option img { height: 96px; }
 }
 @media (hover: hover) {
-  .option:hover:not(:disabled), .matches li:hover { background: var(--line); }
+  .option:hover:not(:disabled), .matches li:hover, .chips button[aria-pressed="false"]:hover { background: var(--line); }
   .text-button:hover:not(:disabled) { color: var(--ink); }
   .past-trip:hover .past-play { background: var(--line); }
 }
