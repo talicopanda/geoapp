@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import schedule from "../src/data/schedule.json";
 import { dailyPuzzle, dateKey, dateOfIndex, practicePuzzle } from "../src/game/daily";
 import { activeHint, answer, crossings, giveUp, guess, rank, score, shareText, startJourney, takeHint, ticketsLeft, TICKETS, type Journey } from "../src/game/journey";
-import { bestScore, emptyProgress, finishTrip, isStamped, loadProgress, stampVisit, streak } from "../src/game/progress";
+import { bestScore, emptyProgress, finishTrip, isStamped, loadProgress, saveProgress, stampVisit, streak } from "../src/game/progress";
 import { quizOptions } from "../src/game/quiz";
 import { reachable } from "../src/game/countries";
 
@@ -165,4 +165,86 @@ describe("progress", () => {
   });
 
   it("survives corrupt storage", () => expect(loadProgress({ getItem: () => "{oops" })).toEqual(emptyProgress));
+});
+
+describe("saved progress", () => {
+  const load = (saved: unknown) => loadProgress({ getItem: () => JSON.stringify(saved) });
+  const finished = { total: 90, arrived: true };
+  const stamp = { flag: true, capital: false, visits: 2 };
+  const good = { journey: startJourney(puzzle), days: { "2026-12-28": finished }, late: { "2026-12-27": finished }, stamps: { es: stamp }, seenIntro: true };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("starts empty, and still plays, when the browser blocks storage", () => {
+    // Stubbed first so it's put back afterwards. Then reading it throws, as it does in a browser.
+    vi.stubGlobal("localStorage", undefined);
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get: () => { throw new Error("SecurityError"); } });
+    expect(loadProgress()).toEqual(emptyProgress);
+    expect(() => saveProgress(emptyProgress)).not.toThrow();
+  });
+
+  it("keeps a trip exactly at every step", () => {
+    const steps = [startJourney(puzzle)];
+    const step = (next: (j: Journey) => Journey) => steps.push(next(steps.at(-1)!));
+    step((j) => go(j, "de"));
+    step(takeHint);
+    step(takeHint);
+    step((j) => go(j, "es"));
+    step((j) => answer(j, "es"));
+    step((j) => answer(j, "fr"));
+    step((j) => go(j, "pt"));
+    step((j) => go(j, "es"));
+    step((j) => enter(j, "fr"));
+    step((j) => answer(j, "it"));
+    step((j) => answer(j, "it"));
+    expect(steps.at(-1)!.outcome).toBe("arrived");
+    for (const journey of [...steps, ...steps.slice(0, -1).map(giveUp)]) {
+      const saved = { ...good, journey };
+      expect(JSON.stringify(load(saved))).toBe(JSON.stringify(saved));
+    }
+  });
+
+  it("keeps a new trip for every route in the schedule", () => {
+    for (let day = 0; day < schedule.length; day++) {
+      const journey = startJourney(dailyPuzzle(dateOfIndex(day)));
+      expect(load({ ...good, journey }).journey).toEqual(journey);
+    }
+  });
+
+  it("resets only the part that's damaged", () => {
+    for (const bad of [null, [], "x", 3]) {
+      expect(load({ ...good, days: bad })).toEqual({ ...good, days: {} });
+      expect(load({ ...good, late: bad })).toEqual({ ...good, late: {} });
+      expect(load({ ...good, stamps: bad })).toEqual({ ...good, stamps: {} });
+      expect(load({ ...good, journey: bad })).toEqual({ ...good, journey: null });
+      expect(load(bad)).toEqual(emptyProgress);
+    }
+    const days = { ...good.days, "2026-12-26": null, "2026-12-25": { total: "90", arrived: true } };
+    expect(load({ ...good, days })).toEqual(good);
+    expect(load({ ...good, stamps: { es: stamp, fr: null, atlantis: stamp, toString: stamp } })).toEqual(good);
+  });
+
+  it("drops a trip that couldn't be played on", () => {
+    const trip = good.journey;
+    const asking = go(trip, "es");
+    const broken: unknown[] = [
+      { ...trip, puzzle: null },
+      { ...trip, puzzle: { ...puzzle, to: "atlantis" } },
+      { ...trip, puzzle: { ...puzzle, to: "au" } },
+      { ...trip, par: null },
+      { ...trip, path: [] },
+      { ...trip, path: ["pt", "atlantis"] },
+      { ...trip, path: ["pt", "br"] },
+      { ...trip, path: ["pt", "it"] },
+      { ...trip, misses: [null] },
+      { ...trip, misses: ["pt>atlantis"] },
+      { ...trip, hints: [{ from: "pt", next: "atlantis", level: 1 }] },
+      { ...trip, visits: [null] },
+      { ...trip, phase: "constructor" },
+      { ...trip, phase: "done" },
+      { ...trip, phase: "done", outcome: "arrived" },
+      { ...asking, visits: [] }
+    ];
+    for (const journey of broken) expect(load({ ...good, journey }), JSON.stringify(journey)).toEqual({ ...good, journey: null });
+  });
 });

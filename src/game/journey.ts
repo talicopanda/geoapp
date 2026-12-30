@@ -1,5 +1,6 @@
-import { areNeighbours, country, crossingsBetween, shortestRoute } from "./countries";
+import { areNeighbours, country, crossingsBetween, isCountry, shortestRoute } from "./countries";
 import type { Puzzle } from "./daily";
+import { isRecord } from "./saved";
 
 export const TICKETS = 5;
 
@@ -53,6 +54,34 @@ export function startJourney(puzzle: Puzzle): Journey {
     phase: "travel",
     outcome: null
   };
+}
+
+const isPuzzle = (value: unknown): value is Puzzle =>
+  isRecord(value) && typeof value.key === "string" && (value.number === null || Number.isInteger(value.number))
+  && isCountry(value.from) && isCountry(value.to) && value.from !== value.to && !!shortestRoute(value.from, value.to);
+const isAnswer = (value: unknown) => value === null || typeof value === "boolean";
+const isVisit = (value: unknown): value is Visit => isRecord(value) && isCountry(value.id) && isAnswer(value.flag) && isAnswer(value.capital);
+const isMiss = (value: unknown): value is string => {
+  const ids = typeof value === "string" ? value.split(">") : [];
+  return ids.length === 2 && ids.every(isCountry);
+};
+const isHint = (value: unknown): value is Hint =>
+  isRecord(value) && isCountry(value.from) && isCountry(value.next) && (value.level === 1 || value.level === 2);
+const isListOf = <T>(value: unknown, isItem: (item: unknown) => item is T): value is T[] => Array.isArray(value) && value.every(isItem);
+
+/**
+ * Whether a saved trip can be played on from where it stopped. It doesn't check each crossing against
+ * today's borders, because those can be corrected while a trip is under way.
+ */
+export function isJourney(value: unknown): value is Journey {
+  if (!isRecord(value)) return false;
+  const { puzzle, par, path, visits, misses, hints, phase, outcome } = value;
+  if (!isPuzzle(puzzle) || !Number.isInteger(par) || (par as number) < 1) return false;
+  if (!isListOf(path, isCountry) || !isListOf(visits, isVisit) || !isListOf(misses, isMiss) || !isListOf(hints, isHint)) return false;
+  const last = path[path.length - 1];
+  if (phase === "travel") return outcome === null && last !== puzzle.to && isCountry(last) && !!shortestRoute(last, puzzle.to);
+  if (phase === "flag" || phase === "capital") return outcome === null && path.length > 1 && visits[visits.length - 1]?.id === last;
+  return phase === "done" && (outcome === "arrived" ? path.length > 1 && last === puzzle.to : outcome === "stranded" && path.length > 0);
 }
 
 export const here = (journey: Journey) => journey.path[journey.path.length - 1];
