@@ -1,5 +1,7 @@
+import { isCountry } from "./countries";
 import { previousDay } from "./daily";
-import { score, type Journey } from "./journey";
+import { isJourney, score, type Journey } from "./journey";
+import { isCount, isRecord, keepValid, readSaved, writeSaved } from "./saved";
 
 export type Stamp = { flag: boolean; capital: boolean; visits: number };
 export type Finished = { total: number; arrived: boolean };
@@ -18,21 +20,25 @@ export const emptyProgress: Progress = { journey: null, days: {}, late: {}, stam
 /** The game's first name. Changing it would erase everyone's saved progress. */
 const KEY = "overland:v1";
 
-export function loadProgress(storage: Pick<Storage, "getItem"> = localStorage): Progress {
-  try {
-    return { ...emptyProgress, ...JSON.parse(storage.getItem(KEY) ?? "{}") };
-  } catch {
-    return emptyProgress;
-  }
+const isFinished = (value: unknown): value is Finished => isRecord(value) && isCount(value.total) && typeof value.arrived === "boolean";
+const isStamp = (value: unknown, id: string): value is Stamp =>
+  isCountry(id) && isRecord(value) && typeof value.flag === "boolean" && typeof value.capital === "boolean" && isCount(value.visits);
+
+/** Resets only the parts that are damaged, so one bad entry can't cost a player their streak. */
+export function loadProgress(storage?: Pick<Storage, "getItem">): Progress {
+  const saved = readSaved(KEY, storage);
+  return {
+    ...emptyProgress,
+    ...saved,
+    journey: isJourney(saved.journey) ? saved.journey : null,
+    days: keepValid(saved.days, isFinished),
+    late: keepValid(saved.late, isFinished),
+    stamps: keepValid(saved.stamps, isStamp),
+    seenIntro: saved.seenIntro === true
+  };
 }
 
-export function saveProgress(progress: Progress, storage: Pick<Storage, "setItem"> = localStorage) {
-  try {
-    storage.setItem(KEY, JSON.stringify(progress));
-  } catch {
-    // Private browsing can refuse storage. The game still works for this visit.
-  }
-}
+export const saveProgress = (progress: Progress, storage?: Pick<Storage, "setItem">) => writeSaved(KEY, progress, storage);
 
 /** Records a finished visit in the passport. A stamp keeps the best answer ever given. */
 export function stampVisit(progress: Progress, visit: { id: string; flag: boolean | null; capital: boolean | null }): Progress {

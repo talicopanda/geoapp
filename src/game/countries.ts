@@ -18,6 +18,8 @@ export type Country = {
 export const countries = data as unknown as Country[];
 const byId = new Map(countries.map((c) => [c.id, c]));
 
+export const isCountry = (id: unknown): id is string => byId.has(id as string);
+
 export function country(id: string): Country {
   const found = byId.get(id);
   if (!found) throw new Error(`Unknown country: ${id}`);

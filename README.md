@@ -6,7 +6,7 @@ Play it at [travle.scopinho.com](https://travle.scopinho.com). On a phone, choos
 
 There are three quick games for practice, each on its own page: [Flags](https://travle.scopinho.com/flags), [Capitals](https://travle.scopinho.com/capitals) and [Countries](https://travle.scopinho.com/countries). Each one can go on a home screen as its own app.
 
-It's a static site with no server, accounts or tracking. Every route is built in, the device's date picks today's, and progress stays in the browser.
+It's a static site with no server, accounts or tracking. Every route is built in, the device's date picks today's, and progress stays in the browser. GitHub Pages hosts the site, and logs visitors' IP addresses for security.
 
 ## Run it
 
