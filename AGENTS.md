@@ -40,6 +40,7 @@ A trip is a `Journey` that moves through phases: `travel` → `flag` → `capita
 - **Globe colours.** The canvas can't read CSS variables directly. Add new ones to the list in `readColours`, with light and dark values in `styles.css`.
 - **Pages and home screen apps.** Each page has its own title, icons and `.webmanifest`, so it can be saved to a home screen as a separate app. A new page needs all of those, plus an entry in `vite.config.ts` and in `GAMES`.
 - **Practice progress.** Each game saves under its own key, `travle:flags:v1` and so on. On an iPhone, every home screen app has its own storage, separate from Safari.
+- **Fading text on the globe.** Don't draw canvas text with `globalAlpha`. Safari's engine keeps it invisible after one frame at 0, while every drawing call still looks right. Check names in a WebKit screenshot, not by counting calls.
 - **Paths.** Pages sit at different depths, so relative paths break. Use `import.meta.env.BASE_URL` as `flagUrl` does. `flags/` holds both a page and the flag images, once built.
 - **Content policy.** Built pages may load only the site's own files, with no inline scripts or `style` attributes in the HTML. The list is in `vite.config.ts`. It isn't there in development, so check anything new with `npm run preview`.
 - **Script names.** `update.ts` finds new versions by looking for `assets/index-*.js`. `vite.config.ts` sets that name, so change them together.

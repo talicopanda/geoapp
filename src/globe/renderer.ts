@@ -43,7 +43,10 @@ const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const BY_SIZE = [...onMap].sort((a, b) => b.area - a.area).map((c) => c.id);
 /** Pixels per radian from which every country is named, however small. */
 const NAME_ALL = 1500;
-/** Milliseconds a name takes to glide back to the centre of its country. */
+/**
+ * Milliseconds a name takes to glide to a new place. Names don't fade, because Safari's engine keeps text
+ * invisible once it has been drawn with `globalAlpha` at 0.
+ */
 const GLIDE = 350;
 /** Pixels per radian from which a name moves to the part of its country on screen. Few enough countries are in view by then to check. */
 const FOLLOW_VIEW = 600;
@@ -87,14 +90,14 @@ export class GlobeRenderer {
   private textWidths = new Map<string, number>();
   /** Where a name sits when its country's centre is out of view, as [longitude, latitude]. Kept while panning, so names move with the map. */
   private nameSpots = new Map<string, [number, number]>();
-  /** Names gliding back to their country's centre, and where each one set off from. */
-  private returning = new Map<string, { from: [number, number]; since: number }>();
-  /** When each name on screen appeared. */
-  private named = new Map<string, number>();
+  /** Names on their way to a new place, and where each one set off from. */
+  private glides = new Map<string, { from: [number, number]; since: number }>();
+  /** Every name on screen, and where it was last drawn, as [longitude, latitude]. */
+  private named = new Map<string, [number, number]>();
   private namedView = "";
   private namedScale = 0;
   private movedAt = 0;
-  private fading = false;
+  private settling = false;
   /** Precision 0 skips curve smoothing for speed, so everything drawn needs points at most MAX_GAP apart. */
   private projection = geoOrthographic().clipAngle(90).precision(0);
   private cleanup: (() => void)[] = [];
@@ -273,7 +276,7 @@ export class GlobeRenderer {
     if (this.scene?.hinted && !reducedMotion()) busy = true;
 
     this.paint(now);
-    if (this.fading) busy = true;
+    if (this.settling) busy = true;
     if (busy) this.draw();
   };
 
@@ -443,18 +446,21 @@ export class GlobeRenderer {
     if (view !== this.namedView) this.movedAt = now;
     this.namedView = view;
     const resting = this.pointers.size === 0 && now - this.movedAt > 160;
-    const sendHome = (id: string, from: [number, number]) => {
-      this.nameSpots.delete(id);
-      if (!reducedMotion()) this.returning.set(id, { from, since: now });
-    };
-    if (!scene.names) this.returning.clear();
-    if (!follow) for (const [id, spot] of this.nameSpots) sendHome(id, spot);
     // Names on screen keep their place while panning. Zooming changes what fits, so it starts again from the biggest.
-    const before = scene.names ? this.named : new Map<string, number>();
+    const before: typeof this.named = scene.names ? this.named : new Map();
     const settled = this.view.scale === this.namedScale ? [...before.keys()] : [];
     this.named = new Map();
     this.namedScale = this.view.scale;
-    this.fading = !!follow && !resting && this.pointers.size === 0;
+    this.settling = !!follow && !resting && this.pointers.size === 0;
+    const moveName = (id: string, to?: [number, number]) => {
+      if (to) this.nameSpots.set(id, to);
+      else this.nameSpots.delete(id);
+      const from = before.get(id);
+      if (from && !reducedMotion()) this.glides.set(id, { from, since: now });
+      else this.glides.delete(id);
+    };
+    if (!scene.names) this.glides.clear();
+    if (!follow) for (const id of this.nameSpots.keys()) moveName(id);
     const picked = scene.names ? scene.selected : undefined;
     const marked = new Set([picked, scene.current, scene.destination, scene.found, ...visited, ...scene.misses, ...(scene.bestRoute ?? [])]);
     const ids = [...new Set([picked, ...settled, ...marked, ...(scene.names ? BY_SIZE : [])])].filter((id) => id !== undefined);
@@ -482,7 +488,7 @@ export class GlobeRenderer {
       let spot = this.nameSpots.get(id);
       // Needs more room to come back than to leave, so a name near the edge doesn't go back and forth.
       if (spot && home && fitsWithin(home, half + 8, 18) && !isBlocked(boxAt(home))) {
-        sendHome(id, spot);
+        moveName(id);
         spot = undefined;
       }
       let at = spot ? this.project(spot) : home;
@@ -493,35 +499,28 @@ export class GlobeRenderer {
           const reach = { x: Math.max(0, area.width / 2 - half), y: area.height / 2 - 10 };
           at = middle && [clamp(middle[0], area.x - reach.x, area.x + reach.x), clamp(middle[1], area.y - reach.y, area.y + reach.y)];
           spot = (at && this.projection.invert?.(at)) ?? undefined;
-          if (spot) this.nameSpots.set(id, spot);
-          before.delete(id);
-          this.returning.delete(id);
+          if (spot) moveName(id, spot);
         }
       }
       if (!at || at[0] < -80 || at[0] > this.width + 80 || at[1] < -20 || at[1] > this.height + 20) continue;
       const box = boxAt(at);
       if (isBlocked(box)) continue;
       taken.push(box);
-      if (scene.names) {
-        const since = before.get(id) ?? now;
-        this.named.set(id, since);
-        c.globalAlpha = clamp((now - since) / 180, 0, 1);
-        if (c.globalAlpha < 1) this.fading = true;
-      }
       let [x, y] = at;
-      const glide = this.returning.get(id);
+      const glide = this.glides.get(id);
       const from = glide && now - glide.since < GLIDE ? this.project(glide.from) : null;
       if (glide && from) {
         const k = ease((now - glide.since) / GLIDE);
         [x, y] = [from[0] + (x - from[0]) * k, from[1] + (y - from[1]) * k];
-        this.fading = true;
-      } else this.returning.delete(id);
+        this.settling = true;
+      } else this.glides.delete(id);
+      const drawnAt = scene.names && this.projection.invert?.([x, y]);
+      if (drawnAt) this.named.set(id, drawnAt);
       c.strokeStyle = colours["--halo"];
       c.lineWidth = 4;
       c.strokeText(name, x, y);
       c.fillStyle = colours["--ink"];
       c.fillText(name, x, y);
-      c.globalAlpha = 1;
     }
   }
 
@@ -624,7 +623,7 @@ export class GlobeRenderer {
     this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
       this.paint(now);
-      if (this.scene?.hinted || this.fading) this.draw();
+      if (this.scene?.hinted || this.settling) this.draw();
     });
   };
 
