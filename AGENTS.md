@@ -32,7 +32,7 @@ A trip is a `Journey` that moves through phases: `travel` → `flag` → `capita
 
 ## Things that break quietly
 
-- **Spoilers.** The destination's flag and capital are questions. Don't show them on the home screen, the map, or in shared text.
+- **Spoilers.** The destination's flag and capital are questions. Don't show them on the home screen, the map, or in shared text. Country names are answers too, so the globe only names them all (`names` in `Scene`) once a trip is over.
 - **Saved progress.** It lives in `localStorage` under `overland:v1`, the game's first name. Renaming the key erases everyone's streaks and stamps. Loading checks every part and resets what doesn't fit, so if you change the shape of `Progress`, `Journey` or `Deck`, update `loadProgress`, `isJourney` or `loadDeck` too, and keep old saves loading.
 - **Streaks.** `Progress.days` holds only trips finished on the day. Past trips go in `Progress.late`, so nobody can repair a streak afterwards.
 - **Link previews.** Chat apps save the preview image and title for each address. If you change the image, give the file a new name. Shared links end in the trip number for the same reason.

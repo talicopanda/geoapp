@@ -18,6 +18,9 @@ export type Country = {
 export const countries = data as unknown as Country[];
 const byId = new Map(countries.map((c) => [c.id, c]));
 
+/** Countries drawn on the globe. Tuvalu is too small for the map data. */
+export const onMap = countries.filter((c) => c.id !== "tv");
+
 export const isCountry = (id: unknown): id is string => byId.has(id as string);
 
 export function country(id: string): Country {

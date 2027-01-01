@@ -1,6 +1,6 @@
 import { geoContains, geoDistance, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
 import worldUrl from "../data/world.json?url";
-import { country } from "../game/countries";
+import { country, onMap } from "../game/countries";
 import { DETAIL, gridLines, readLand, type Land, type WorldTopology } from "./land";
 
 export type Scene = {
@@ -20,6 +20,8 @@ export type Scene = {
   found?: string;
   targets?: string[];
   known?: string[];
+  /** Names every country there's room for, and lets any of them be tapped. Only for finished trips, since names are answers. */
+  names?: boolean;
 };
 
 export type Camera =
@@ -37,6 +39,12 @@ const FONT = '"Gabarito Variable", system-ui, sans-serif';
 const FILLS = ["--map-1", "--map-2", "--map-3", "--map-4", "--map-5"];
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+/** Biggest first, so large countries get their name before the small ones around them. */
+const BY_SIZE = [...onMap].sort((a, b) => b.area - a.area).map((c) => c.id);
+/** Pixels per radian from which every country is named, however small. */
+const NAME_ALL = 1500;
+/** Pixels per radian from which a name moves to the part of its country on screen. Few enough countries are in view by then to check. */
+const FOLLOW_VIEW = 600;
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
 let worldPromise: Promise<Land[]> | undefined;
@@ -74,6 +82,7 @@ export class GlobeRenderer {
   private tapped: { x: number; y: number } | null = null;
   private badge: { x: number; y: number } | null = null;
   private grid = gridLines();
+  private textWidths = new Map<string, number>();
   /** Precision 0 skips curve smoothing for speed, so everything drawn needs points at most MAX_GAP apart. */
   private projection = geoOrthographic().clipAngle(90).precision(0);
   private cleanup: (() => void)[] = [];
@@ -97,7 +106,10 @@ export class GlobeRenderer {
     scheme.addEventListener("change", this.readColours);
     this.cleanup.push(() => scheme.removeEventListener("change", this.readColours));
     this.readColours();
-    void document.fonts.load(`600 16px ${FONT}`).then(() => this.draw());
+    void document.fonts.load(`600 16px ${FONT}`).then(() => {
+      this.textWidths.clear();
+      this.draw();
+    });
   }
 
   destroy() {
@@ -329,7 +341,7 @@ export class GlobeRenderer {
     }
 
     // Tiny countries get a ring so they can be seen and tapped.
-    const ringed = [...visited, ...scene.options, ...scene.misses, ...(scene.bestRoute ?? []), ...(scene.targets ?? []), scene.destination, scene.focus, scene.found];
+    const ringed = [...visited, ...scene.options, ...scene.misses, ...(scene.bestRoute ?? []), ...(scene.targets ?? []), scene.destination, scene.focus, scene.found, scene.selected];
     for (const id of new Set(ringed)) {
       const at = id && this.isTiny(id) && this.project(country(id).at);
       if (!at) continue;
@@ -341,7 +353,7 @@ export class GlobeRenderer {
     }
 
     this.paintRoute(now);
-    this.paintLabels(visited);
+    this.paintLabels(visited, trace);
     this.paintDestination();
   }
 
@@ -390,21 +402,48 @@ export class GlobeRenderer {
     c.stroke();
   }
 
-  private paintLabels(visited: string[]) {
+  /** The middle of the part of a country that's in view, or null when there isn't enough of it for a name. */
+  private middleInView(id: string, trace: (id: string) => void): [number, number] | null {
+    const { x, y, width, height } = this.frameArea;
+    const inside: [number, number][] = [];
+    trace(id);
+    for (let row = 0.5; row < 12; row++) {
+      for (let column = 0.5; column < 8; column++) {
+        const point: [number, number] = [x + (column / 8 - 0.5) * width, y + (row / 12 - 0.5) * height];
+        if (this.context.isPointInPath(point[0] * this.ratio, point[1] * this.ratio)) inside.push(point);
+      }
+    }
+    if (inside.length < 3) return null;
+    const middle = [0, 1].map((axis) => inside.reduce((sum, point) => sum + point[axis], 0) / inside.length);
+    if (this.context.isPointInPath(middle[0] * this.ratio, middle[1] * this.ratio)) return [middle[0], middle[1]];
+    const distance = (point: [number, number]) => Math.hypot(point[0] - middle[0], point[1] - middle[1]);
+    return inside.reduce((best, point) => (distance(point) < distance(best) ? point : best));
+  }
+
+  private paintLabels(visited: string[], trace: (id: string) => void) {
     const { context: c, scene, colours } = this;
     if (!scene) return;
     const taken: [number, number, number, number][] = [];
-    const ids = [...new Set([scene.current, scene.destination, scene.found, ...visited, ...scene.misses, ...(scene.bestRoute ?? [])])].filter((id) => id !== undefined);
+    const area = this.frameArea;
+    const follow = scene.names && this.view.scale > FOLLOW_VIEW;
+    const picked = scene.names ? scene.selected : undefined;
+    const marked = new Set([picked, scene.current, scene.destination, scene.found, ...visited, ...scene.misses, ...(scene.bestRoute ?? [])]);
+    const ids = [...new Set([...marked, ...(scene.names ? BY_SIZE : [])])].filter((id) => id !== undefined);
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const id of ids) {
-      const at = this.project(country(id).at);
-      if (!at) continue;
-      const major = id === scene.current || id === scene.destination || id === scene.found;
-      c.font = `${major ? 700 : 600} ${major ? 16 : 13}px ${FONT}`;
-      const { name } = country(id);
-      const half = c.measureText(name).width / 2 + 3;
-      const y = at[1] + (scene.path.includes(id) || this.isTiny(id) ? 21 : id === scene.destination ? 14 : 0);
+      let at = this.project(country(id).at);
+      if (follow && !(at && Math.abs(at[0] - area.x) < area.width / 2 && Math.abs(at[1] - area.y) < area.height / 2)) at = this.middleInView(id, trace);
+      if (!at || at[0] < -80 || at[0] > this.width + 80 || at[1] < -20 || at[1] > this.height + 20) continue;
+      const major = id === picked || id === scene.current || id === scene.destination || id === scene.found;
+      c.font = `${major ? 700 : 600} ${major ? 16 : marked.has(id) ? 13 : 12}px ${FONT}`;
+      const { name, span } = country(id);
+      const key = c.font + name;
+      const width = this.textWidths.get(key) ?? c.measureText(name).width;
+      this.textWidths.set(key, width);
+      if (!marked.has(id) && this.view.scale < NAME_ALL && span * DEG * this.view.scale * 2.4 < width) continue;
+      const half = width / 2 + 3;
+      const y = at[1] + (scene.path.includes(id) || (marked.has(id) && this.isTiny(id)) ? 21 : this.isTiny(id) ? 10 : id === scene.destination ? 14 : 0);
       const box: [number, number, number, number] = [at[0] - half, y - 9, at[0] + half, y + 9];
       if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
       taken.push(box);
@@ -555,11 +594,13 @@ export class GlobeRenderer {
     const under = this.land.find((p) => p.id && geoDistance(p.centre, point) <= p.radius && geoContains(p.shape, point))?.id;
     let near: string | undefined;
     let closest = under ? 15 : 24;
-    for (const id of this.scene?.targets ?? this.scene?.options ?? []) {
+    const names = this.scene?.names;
+    for (const id of names ? BY_SIZE : this.scene?.targets ?? this.scene?.options ?? []) {
       const at = country(id).span * DEG * this.view.scale < 16 && this.project(country(id).at);
       const distance = at ? Math.hypot(at[0] - x, at[1] - y) : Infinity;
       if (distance < closest) [near, closest] = [id, distance];
     }
-    return [...new Set([near, under])].filter((id) => id !== undefined);
+    // When exploring, the country under the finger is the one meant. Otherwise San Marino would hide Italy.
+    return [...new Set(names ? [under ?? near] : [near, under])].filter((id) => id !== undefined);
   }
 }
