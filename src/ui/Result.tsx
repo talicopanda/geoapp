@@ -6,9 +6,9 @@ import { GameLinks } from "./GameLinks";
 import { ShareIcon } from "./icons";
 import { Stamp } from "./Stamp";
 
-type Props = { journey: Journey; streak: number; date: string; onPractice: () => void; onPast: (() => void) | null; onHome: (() => void) | null };
+type Props = { journey: Journey; streak: number; date: string; onExplore: () => void; onPractice: () => void; onPast: (() => void) | null; onHome: (() => void) | null };
 
-export function Result({ journey, streak, date, onPractice, onPast, onHome }: Props) {
+export function Result({ journey, streak, date, onExplore, onPractice, onPast, onHome }: Props) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState<string | null>(null);
   const { total, route, knowledge, penalty, correct, asked } = score(journey);
@@ -53,6 +53,7 @@ export function Result({ journey, streak, date, onPractice, onPast, onHome }: Pr
         <button className="button primary" onClick={share}><ShareIcon />{copied ? "Copied" : "Share result"}</button>
         <button className="button" onClick={onPractice}>Practice trip</button>
       </div>
+      <button className="button" onClick={onExplore}>Explore the map</button>
 
       {manual && (
         <label className="manual-copy">

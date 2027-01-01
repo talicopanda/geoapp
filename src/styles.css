@@ -131,6 +131,9 @@ nav { display: flex; gap: 8px; }
 .travel { display: grid; gap: 14px; }
 .where { display: flex; align-items: center; gap: 14px; }
 .where img { width: 56px; aspect-ratio: 4 / 3; border-radius: 7px; box-shadow: 0 0 0 1px var(--line); }
+.where.explore { min-height: 72px; }
+.where.explore img { width: 96px; }
+.where.explore b { color: var(--ink); }
 .input-row { display: flex; align-items: center; background: var(--well); border-radius: 16px; padding: 5px; }
 .input-row:focus-within { box-shadow: 0 0 0 2.5px var(--ink); }
 .input-row input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 0; background: none; outline: none; font-size: 1.12rem; font-weight: 500; }

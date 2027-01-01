@@ -1,4 +1,4 @@
-import { countries, country, type Country } from "./countries";
+import { countries, country, onMap, type Country } from "./countries";
 import { quizOptions } from "./quiz";
 import { shuffle } from "./random";
 import { isCount, keepValid, readSaved, writeSaved } from "./saved";
@@ -62,13 +62,9 @@ export const saveDeck = (game: GameId, deck: Deck, storage?: Pick<Storage, "setI
 /** Mexico City and the like answer themselves. */
 const givesItselfAway = ({ name, capital }: Country) => name.includes(capital) || capital.includes(name);
 
-/** Countries a game can ask about. Tuvalu is too small to be on the map. */
+/** Countries a game can ask about. */
 export const pool = (game: GameId, region: Region): Country[] =>
-  countries.filter((c) => {
-    if (region !== "World" && c.region !== region) return false;
-    if (game === "capitals") return !givesItselfAway(c);
-    return game !== "countries" || c.id !== "tv";
-  });
+  (game === "countries" ? onMap : countries).filter((c) => (region === "World" || c.region === region) && !(game === "capitals" && givesItselfAway(c)));
 
 export const learned = (deck: Deck, game: GameId, region: Region): string[] =>
   pool(game, region).filter((c) => deck.runs[c.id] >= LEARNED).map((c) => c.id);

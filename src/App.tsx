@@ -8,6 +8,7 @@ import { finishTrip, isStamped, loadProgress, saveProgress, stampVisit, streak, 
 import { Globe, type GlobeHandle } from "./globe/Globe";
 import type { Camera, Scene } from "./globe/renderer";
 import { CountryInput } from "./ui/CountryInput";
+import { Explore } from "./ui/Explore";
 import { GameLinks } from "./ui/GameLinks";
 import { Help } from "./ui/Help";
 import { HelpIcon, PassportIcon, TicketIcon } from "./ui/icons";
@@ -37,6 +38,8 @@ export function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lookAt, setLookAt] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  /** The result is tucked away so a finished trip's map can be browsed. */
+  const [exploring, setExploring] = useState(false);
   const [sheet, setSheet] = useState<"passport" | "past" | "help" | null>(null);
   const [moved, setMoved] = useState(false);
 
@@ -97,6 +100,7 @@ export function App() {
     setNotice(null);
     setLookAt(null);
     setSelected(null);
+    setExploring(false);
   };
 
   const begin = (next: Journey) => {
@@ -147,14 +151,20 @@ export function App() {
     return () => clearTimeout(timer);
   }, [reveal]);
 
+  const showResult = journey?.phase === "done" && !reveal;
+
   const onTap = (ids: string[]) => {
+    if (showResult) {
+      setSelected(ids[0] ?? null);
+      if (ids.length) setExploring(true);
+      return;
+    }
     if (journey?.phase !== "travel" || reveal) return;
     const next = ids.find((id) => country(here(journey)).borders.includes(id)) ?? null;
     setSelected(next);
     if (next) input.current?.focus();
   };
 
-  const showResult = journey?.phase === "done" && !reveal;
   const travelling = journey?.phase === "travel" && !reveal;
   const hint = journey && travelling ? activeHint(journey) : undefined;
   const path = reveal?.path ?? journey?.path ?? [puzzle.from];
@@ -169,17 +179,20 @@ export function App() {
       misses: journey?.misses.map((miss) => miss.split(">")[1]) ?? [],
       hinted: hint?.next,
       selected: selected ?? undefined,
+      names: showResult,
       bestRoute: showResult && journey && (journey.outcome === "stranded" || crossings(journey) > journey.par) ? shortestRoute(puzzle.from, puzzle.to)! : undefined
     };
   }, [journey, reveal, puzzle.from, puzzle.to, travelling, hint?.next, selected, showResult, current]);
 
   const camera: Camera = !journey
     ? { kind: "trip" }
-    : showResult
-      ? { kind: "countries", ids: [...new Set([...journey.path, puzzle.to])] }
-      : lookAt
-        ? { kind: "countries", ids: [current, lookAt] }
-        : { kind: "local" };
+    : showResult && exploring
+      ? { kind: "stay" }
+      : showResult
+        ? { kind: "countries", ids: [...new Set([...journey.path, puzzle.to])] }
+        : lookAt
+          ? { kind: "countries", ids: [current, lookAt] }
+          : { kind: "local" };
 
   const question = reveal ?? (journey && (journey.phase === "flag" || journey.phase === "capital") ? { kind: journey.phase, id: currentVisit(journey).id, picked: null } : null);
   const par = journey?.par ?? shortestRoute(puzzle.from, puzzle.to)!.length - 1;
@@ -220,7 +233,7 @@ export function App() {
       )}
 
       <main className="panel" ref={panel}>
-        {notice && !reveal && <p className={`notice ${notice.tone}`} role="status" key={notice.text}>{notice.text}</p>}
+        {notice && !reveal && !exploring && <p className={`notice ${notice.tone}`} role="status" key={notice.text}>{notice.text}</p>}
 
         {!journey && (
           <div className="home">
@@ -265,8 +278,10 @@ export function App() {
           </div>
         )}
 
-        {showResult && journey && (
-          <Result journey={journey} streak={extra ? 0 : days} date={shortDate(today)} onPractice={practise} onPast={openPast} onHome={extra ? () => { clearFeedback(); setExtra(null); } : null} />
+        {showResult && exploring && <Explore id={selected} onBack={clearFeedback} />}
+
+        {showResult && journey && !exploring && (
+          <Result journey={journey} streak={extra ? 0 : days} date={shortDate(today)} onExplore={() => setExploring(true)} onPractice={practise} onPast={openPast} onHome={extra ? () => { clearFeedback(); setExtra(null); } : null} />
         )}
       </main>
 
