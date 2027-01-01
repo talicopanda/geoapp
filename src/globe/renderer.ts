@@ -83,6 +83,14 @@ export class GlobeRenderer {
   private badge: { x: number; y: number } | null = null;
   private grid = gridLines();
   private textWidths = new Map<string, number>();
+  /** Where a name sits when its country's centre is out of view, as [longitude, latitude]. Kept while panning, so names move with the map. */
+  private nameSpots = new Map<string, [number, number]>();
+  /** When each name on screen appeared. */
+  private named = new Map<string, number>();
+  private namedView = "";
+  private namedScale = 0;
+  private movedAt = 0;
+  private fading = false;
   /** Precision 0 skips curve smoothing for speed, so everything drawn needs points at most MAX_GAP apart. */
   private projection = geoOrthographic().clipAngle(90).precision(0);
   private cleanup: (() => void)[] = [];
@@ -261,6 +269,7 @@ export class GlobeRenderer {
     if (this.scene?.hinted && !reducedMotion()) busy = true;
 
     this.paint(now);
+    if (this.fading) busy = true;
     if (busy) this.draw();
   };
 
@@ -353,7 +362,7 @@ export class GlobeRenderer {
     }
 
     this.paintRoute(now);
-    this.paintLabels(visited, trace);
+    this.paintLabels(visited, trace, now);
     this.paintDestination();
   }
 
@@ -420,38 +429,73 @@ export class GlobeRenderer {
     return inside.reduce((best, point) => (distance(point) < distance(best) ? point : best));
   }
 
-  private paintLabels(visited: string[], trace: (id: string) => void) {
+  private paintLabels(visited: string[], trace: (id: string) => void, now: number) {
     const { context: c, scene, colours } = this;
     if (!scene) return;
     const taken: [number, number, number, number][] = [];
     const area = this.frameArea;
     const follow = scene.names && this.view.scale > FOLLOW_VIEW;
+    const view = `${this.view.lon},${this.view.lat},${this.view.scale},${area.height}`;
+    if (view !== this.namedView) this.movedAt = now;
+    this.namedView = view;
+    const resting = this.pointers.size === 0 && now - this.movedAt > 160;
+    if (!follow) this.nameSpots.clear();
+    // Names on screen keep their place while panning. Zooming changes what fits, so it starts again from the biggest.
+    const before = scene.names ? this.named : new Map<string, number>();
+    const settled = this.view.scale === this.namedScale ? [...before.keys()] : [];
+    this.named = new Map();
+    this.namedScale = this.view.scale;
+    this.fading = !!follow && !resting && this.pointers.size === 0;
     const picked = scene.names ? scene.selected : undefined;
     const marked = new Set([picked, scene.current, scene.destination, scene.found, ...visited, ...scene.misses, ...(scene.bestRoute ?? [])]);
-    const ids = [...new Set([...marked, ...(scene.names ? BY_SIZE : [])])].filter((id) => id !== undefined);
+    const ids = [...new Set([picked, ...settled, ...marked, ...(scene.names ? BY_SIZE : [])])].filter((id) => id !== undefined);
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const id of ids) {
-      let at = this.project(country(id).at);
-      if (follow && !(at && Math.abs(at[0] - area.x) < area.width / 2 && Math.abs(at[1] - area.y) < area.height / 2)) at = this.middleInView(id, trace);
-      if (!at || at[0] < -80 || at[0] > this.width + 80 || at[1] < -20 || at[1] > this.height + 20) continue;
       const major = id === picked || id === scene.current || id === scene.destination || id === scene.found;
       c.font = `${major ? 700 : 600} ${major ? 16 : marked.has(id) ? 13 : 12}px ${FONT}`;
-      const { name, span } = country(id);
+      const { name, span, at: centre } = country(id);
       const key = c.font + name;
       const width = this.textWidths.get(key) ?? c.measureText(name).width;
       this.textWidths.set(key, width);
       if (!marked.has(id) && this.view.scale < NAME_ALL && span * DEG * this.view.scale * 2.4 < width) continue;
       const half = width / 2 + 3;
-      const y = at[1] + (scene.path.includes(id) || (marked.has(id) && this.isTiny(id)) ? 21 : this.isTiny(id) ? 10 : id === scene.destination ? 14 : 0);
+
+      let spot = this.nameSpots.get(id);
+      let at = this.project(spot ?? centre);
+      if (at && !spot) at = [at[0], at[1] + (scene.path.includes(id) || (marked.has(id) && this.isTiny(id)) ? 21 : this.isTiny(id) ? 10 : id === scene.destination ? 14 : 0)];
+      if (follow) {
+        // A moving map carries its names to the very edge. At rest, each one has to fit.
+        const [spareX, spareY] = resting ? [half - 1, 9] : [0, 0];
+        const fits = at && Math.abs(at[0] - area.x) < area.width / 2 - spareX && Math.abs(at[1] - area.y) < area.height / 2 - spareY;
+        if (!fits) {
+          const middle = this.middleInView(id, trace);
+          const reach = { x: Math.max(0, area.width / 2 - half), y: area.height / 2 - 10 };
+          at = middle && [clamp(middle[0], area.x - reach.x, area.x + reach.x), clamp(middle[1], area.y - reach.y, area.y + reach.y)];
+          spot = (at && this.projection.invert?.(at)) ?? undefined;
+          if (spot) this.nameSpots.set(id, spot);
+          before.delete(id);
+        }
+      }
+      if (!at || at[0] < -80 || at[0] > this.width + 80 || at[1] < -20 || at[1] > this.height + 20) continue;
+      const y = at[1];
       const box: [number, number, number, number] = [at[0] - half, y - 9, at[0] + half, y + 9];
-      if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      // A little give for names already showing, or two that only just fit would blink.
+      const give = before.has(id) ? 4 : 0;
+      if (taken.some((t) => box[0] + give < t[2] && box[2] - give > t[0] && box[1] + give < t[3] && box[3] - give > t[1])) continue;
       taken.push(box);
+      if (scene.names) {
+        const since = before.get(id) ?? now;
+        this.named.set(id, since);
+        c.globalAlpha = clamp((now - since) / 180, 0, 1);
+        if (c.globalAlpha < 1) this.fading = true;
+      }
       c.strokeStyle = colours["--halo"];
       c.lineWidth = 4;
       c.strokeText(name, at[0], y);
       c.fillStyle = colours["--ink"];
       c.fillText(name, at[0], y);
+      c.globalAlpha = 1;
     }
   }
 
@@ -554,7 +598,7 @@ export class GlobeRenderer {
     this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
       this.paint(now);
-      if (this.scene?.hinted) this.draw();
+      if (this.scene?.hinted || this.fading) this.draw();
     });
   };
 
