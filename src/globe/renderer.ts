@@ -43,13 +43,6 @@ const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const BY_SIZE = [...onMap].sort((a, b) => b.area - a.area).map((c) => c.id);
 /** Pixels per radian from which every country is named, however small. */
 const NAME_ALL = 1500;
-/**
- * Milliseconds a name takes to glide to a new place. Names don't fade, because Safari's engine keeps text
- * invisible once it has been drawn with `globalAlpha` at 0.
- */
-const GLIDE = 350;
-/** Pixels per radian from which a name moves to the part of its country on screen. Few enough countries are in view by then to check. */
-const FOLLOW_VIEW = 600;
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
 let worldPromise: Promise<Land[]> | undefined;
@@ -88,16 +81,9 @@ export class GlobeRenderer {
   private badge: { x: number; y: number } | null = null;
   private grid = gridLines();
   private textWidths = new Map<string, number>();
-  /** Where a name sits when its country's centre is out of view, as [longitude, latitude]. Kept while panning, so names move with the map. */
-  private nameSpots = new Map<string, [number, number]>();
-  /** Names on their way to a new place, and where each one set off from. */
-  private glides = new Map<string, { from: [number, number]; since: number }>();
-  /** Every name on screen, and where it was last drawn, as [longitude, latitude]. */
-  private named = new Map<string, [number, number]>();
-  private namedView = "";
+  /** Names on screen, and the zoom they were chosen at. */
+  private named = new Set<string>();
   private namedScale = 0;
-  private movedAt = 0;
-  private settling = false;
   /** Precision 0 skips curve smoothing for speed, so everything drawn needs points at most MAX_GAP apart. */
   private projection = geoOrthographic().clipAngle(90).precision(0);
   private cleanup: (() => void)[] = [];
@@ -276,7 +262,6 @@ export class GlobeRenderer {
     if (this.scene?.hinted && !reducedMotion()) busy = true;
 
     this.paint(now);
-    if (this.settling) busy = true;
     if (busy) this.draw();
   };
 
@@ -369,7 +354,7 @@ export class GlobeRenderer {
     }
 
     this.paintRoute(now);
-    this.paintLabels(visited, trace, now);
+    this.paintLabels(visited);
     this.paintDestination();
   }
 
@@ -418,109 +403,42 @@ export class GlobeRenderer {
     c.stroke();
   }
 
-  /** The middle of the part of a country that's in view, or null when there isn't enough of it for a name. */
-  private middleInView(id: string, trace: (id: string) => void): [number, number] | null {
-    const { x, y, width, height } = this.frameArea;
-    const inside: [number, number][] = [];
-    trace(id);
-    for (let row = 0.5; row < 12; row++) {
-      for (let column = 0.5; column < 8; column++) {
-        const point: [number, number] = [x + (column / 8 - 0.5) * width, y + (row / 12 - 0.5) * height];
-        if (this.context.isPointInPath(point[0] * this.ratio, point[1] * this.ratio)) inside.push(point);
-      }
-    }
-    if (inside.length < 3) return null;
-    const middle = [0, 1].map((axis) => inside.reduce((sum, point) => sum + point[axis], 0) / inside.length);
-    if (this.context.isPointInPath(middle[0] * this.ratio, middle[1] * this.ratio)) return [middle[0], middle[1]];
-    const distance = (point: [number, number]) => Math.hypot(point[0] - middle[0], point[1] - middle[1]);
-    return inside.reduce((best, point) => (distance(point) < distance(best) ? point : best));
-  }
-
-  private paintLabels(visited: string[], trace: (id: string) => void, now: number) {
+  /** Names sit at the centre of their country and never move from it. They only show or hide, depending on room. */
+  private paintLabels(visited: string[]) {
     const { context: c, scene, colours } = this;
     if (!scene) return;
     const taken: [number, number, number, number][] = [];
-    const area = this.frameArea;
-    const follow = scene.names && this.view.scale > FOLLOW_VIEW;
-    const view = `${this.view.lon},${this.view.lat},${this.view.scale},${area.height}`;
-    if (view !== this.namedView) this.movedAt = now;
-    this.namedView = view;
-    const resting = this.pointers.size === 0 && now - this.movedAt > 160;
-    // Names on screen keep their place while panning. Zooming changes what fits, so it starts again from the biggest.
-    const before: typeof this.named = scene.names ? this.named : new Map();
-    const settled = this.view.scale === this.namedScale ? [...before.keys()] : [];
-    this.named = new Map();
-    this.namedScale = this.view.scale;
-    this.settling = !!follow && !resting && this.pointers.size === 0;
-    const moveName = (id: string, to?: [number, number]) => {
-      if (to) this.nameSpots.set(id, to);
-      else this.nameSpots.delete(id);
-      const from = before.get(id);
-      if (from && !reducedMotion()) this.glides.set(id, { from, since: now });
-      else this.glides.delete(id);
-    };
-    if (!scene.names) this.glides.clear();
-    if (!follow) for (const id of this.nameSpots.keys()) moveName(id);
     const picked = scene.names ? scene.selected : undefined;
     const marked = new Set([picked, scene.current, scene.destination, scene.found, ...visited, ...scene.misses, ...(scene.bestRoute ?? [])]);
-    const ids = [...new Set([picked, ...settled, ...marked, ...(scene.names ? BY_SIZE : [])])].filter((id) => id !== undefined);
+    // Names already showing come first while panning, or they would blink. Zooming changes what fits, so it starts again from the biggest.
+    const before = scene.names && this.view.scale === this.namedScale ? this.named : new Set<string>();
+    this.named = new Set();
+    this.namedScale = this.view.scale;
+    const ids = [...new Set([picked, ...before, ...marked, ...(scene.names ? BY_SIZE : [])])].filter((id) => id !== undefined);
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const id of ids) {
+      const at = this.project(country(id).at);
+      if (!at || at[0] < -80 || at[0] > this.width + 80 || at[1] < -20 || at[1] > this.height + 20) continue;
       const major = id === picked || id === scene.current || id === scene.destination || id === scene.found;
       c.font = `${major ? 700 : 600} ${major ? 16 : marked.has(id) ? 13 : 12}px ${FONT}`;
-      const { name, span, at: centre } = country(id);
+      const { name, span } = country(id);
       const key = c.font + name;
       const width = this.textWidths.get(key) ?? c.measureText(name).width;
       this.textWidths.set(key, width);
       if (!marked.has(id) && this.view.scale < NAME_ALL && span * DEG * this.view.scale * 2.4 < width) continue;
       const half = width / 2 + 3;
-
-      const boxAt = ([x, y]: [number, number]): [number, number, number, number] => [x - half, y - 9, x + half, y + 9];
-      // A little give for names already showing, or two that only just fit would blink.
-      const isBlocked = (box: [number, number, number, number], give = before.has(id) ? 4 : 0) =>
-        taken.some((t) => box[0] + give < t[2] && box[2] - give > t[0] && box[1] + give < t[3] && box[3] - give > t[1]);
-      const fitsWithin = (at: [number, number] | null, spareX: number, spareY: number) =>
-        !!at && Math.abs(at[0] - area.x) < area.width / 2 - spareX && Math.abs(at[1] - area.y) < area.height / 2 - spareY;
-
-      let home = this.project(centre);
-      if (home) home = [home[0], home[1] + (scene.path.includes(id) || (marked.has(id) && this.isTiny(id)) ? 21 : this.isTiny(id) ? 10 : id === scene.destination ? 14 : 0)];
-      let spot = this.nameSpots.get(id);
-      // Needs more room to come back than to leave, so a name near the edge doesn't go back and forth.
-      if (spot && home && fitsWithin(home, half + 8, 18) && !isBlocked(boxAt(home))) {
-        moveName(id);
-        spot = undefined;
-      }
-      let at = spot ? this.project(spot) : home;
-      if (follow) {
-        // A moving map carries its names to the very edge. At rest, each one has to fit.
-        if (!(resting ? fitsWithin(at, half - 1, 9) : fitsWithin(at, 0, 0))) {
-          const middle = this.middleInView(id, trace);
-          const reach = { x: Math.max(0, area.width / 2 - half), y: area.height / 2 - 10 };
-          at = middle && [clamp(middle[0], area.x - reach.x, area.x + reach.x), clamp(middle[1], area.y - reach.y, area.y + reach.y)];
-          spot = (at && this.projection.invert?.(at)) ?? undefined;
-          if (spot) moveName(id, spot);
-        }
-      }
-      if (!at || at[0] < -80 || at[0] > this.width + 80 || at[1] < -20 || at[1] > this.height + 20) continue;
-      const box = boxAt(at);
-      if (isBlocked(box)) continue;
+      const y = at[1] + (scene.path.includes(id) || (marked.has(id) && this.isTiny(id)) ? 21 : this.isTiny(id) ? 10 : id === scene.destination ? 14 : 0);
+      const box: [number, number, number, number] = [at[0] - half, y - 9, at[0] + half, y + 9];
+      const give = before.has(id) ? 4 : 0;
+      if (taken.some((t) => box[0] + give < t[2] && box[2] - give > t[0] && box[1] + give < t[3] && box[3] - give > t[1])) continue;
       taken.push(box);
-      let [x, y] = at;
-      const glide = this.glides.get(id);
-      const from = glide && now - glide.since < GLIDE ? this.project(glide.from) : null;
-      if (glide && from) {
-        const k = ease((now - glide.since) / GLIDE);
-        [x, y] = [from[0] + (x - from[0]) * k, from[1] + (y - from[1]) * k];
-        this.settling = true;
-      } else this.glides.delete(id);
-      const drawnAt = scene.names && this.projection.invert?.([x, y]);
-      if (drawnAt) this.named.set(id, drawnAt);
+      if (scene.names) this.named.add(id);
       c.strokeStyle = colours["--halo"];
       c.lineWidth = 4;
-      c.strokeText(name, x, y);
+      c.strokeText(name, at[0], y);
       c.fillStyle = colours["--ink"];
-      c.fillText(name, x, y);
+      c.fillText(name, at[0], y);
     }
   }
 
@@ -623,7 +541,7 @@ export class GlobeRenderer {
     this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
       this.paint(now);
-      if (this.scene?.hinted || this.settling) this.draw();
+      if (this.scene?.hinted) this.draw();
     });
   };
 
